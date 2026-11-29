@@ -737,8 +737,8 @@ export function ProductCard({ p, ctx, flash }: { p: StoreProduct; ctx: StoreCtx;
           </div>
         ) : (p.sold > 0 || ctx.data.origin) && (
           <p className="s-muted mt-1 flex items-center justify-between gap-1 text-[11px]">
-            <span className="shrink-0 whitespace-nowrap">{p.sold > 0 ? `${sold(p.sold)} terjual` : ""}</span>
-            {ctx.data.origin && <span className="hidden truncate min-[380px]:inline">{titleCase(ctx.data.origin.replace(/^(KAB\.?|KOTA)\s+/i, ""))}</span>}
+            <span>{p.sold > 0 ? `${sold(p.sold)} terjual` : ""}</span>
+            {ctx.data.origin && <span className="truncate">{titleCase(ctx.data.origin.replace(/^(KAB\.?|KOTA)\s+/i, ""))}</span>}
           </p>
         )}
       </div>
