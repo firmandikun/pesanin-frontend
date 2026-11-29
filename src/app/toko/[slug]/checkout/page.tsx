@@ -8,12 +8,14 @@ import { RegionSelect } from "@/components/RegionSelect";
 import { ShippingOptions } from "@/components/ShippingOptions";
 import { api, ApiError, PAYMENT_LABEL, Rate, Region, rupiah } from "@/lib/api";
 import { getAttribution, getMetaIds } from "@/lib/attribution";
-import { fontsHref, PublicStore, themeVars, unitPrice, useCart } from "@/lib/store";
+import { Buyer, buyerHeaders, buyerToken, fontsHref, PublicStore, setBuyerToken, themeVars, unitPrice, useCart } from "@/lib/store";
+import { BankLogo, EPAYMENT_CHANNELS } from "@/components/product-editor/Step2Panels";
 
 type Line = { product_id: number; name: string; variant: string | null; qty: number; price: number; image: string | null };
 type Quote = {
   lines: Line[]; subtotal: number; quantity: number; origin: string | null; rates: Rate[]; shipping: Rate | null; shipping_cost: number; shipping_error: string | null;
   coupon: { code: string } | null; coupon_error: string | null; discount: number; cod_fee: number; total: number;
+  payment_methods: string[]; epayment_channels: string[];
 };
 type Result = {
   order: { code: string; customer_name: string; items: Line[]; subtotal: number; discount: number; shipping_cost: number; cod_fee: number; total: number; payment_method: string; courier: string | null; courier_service: string | null };
@@ -28,9 +30,21 @@ function Checkout({ slug }: { slug: string }) {
   const [missing, setMissing] = useState(false);
   const cart = useCart(slug);
   const [form, setForm] = useState({ customer_name: "", phone: "", email: "", address: "", notes: "", coupon_code: "" });
+  // Buyer account: signed in = the order goes to "Pesanan Saya"; otherwise one can be made with this order.
+  const [buyer, setBuyer] = useState<Buyer | null>(null);
+  const [makeAccount, setMakeAccount] = useState(false);
+  const [password, setPassword] = useState("");
+  useEffect(() => {
+    if (!buyerToken(slug)) return;
+    api<{ buyer: Buyer }>(`/public/stores/${slug}/account`, { headers: buyerHeaders(slug) }).then((r) => {
+      setBuyer(r.buyer);
+      setForm((f) => ({ ...f, customer_name: f.customer_name || r.buyer.name, phone: f.phone || r.buyer.phone.replace(/^62/, "0"), email: f.email || (r.buyer.email ?? "") }));
+    }).catch(() => setBuyerToken(slug, null));
+  }, [slug]);
   const [region, setRegion] = useState<Region | null>(null);
   const [courier, setCourier] = useState<string | undefined>();
   const [method, setMethod] = useState<string>("");
+  const [channel, setChannel] = useState<string>("");
   const [coupon, setCoupon] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteErr, setQuoteErr] = useState("");
@@ -61,7 +75,13 @@ function Checkout({ slug }: { slug: string }) {
     setQuoting(true);
     const t = setTimeout(() => {
       api<Quote>(`/public/stores/${slug}/quote`, { method: "POST", json: { items, region_id: region?.id, courier, payment_method: method, coupon_code: coupon || undefined, phone: form.phone || undefined } })
-        .then((q) => { if (n === seq.current) { setQuote(q); setQuoteErr(""); } })
+        .then((q) => {
+          if (n !== seq.current) return;
+          setQuote(q); setQuoteErr("");
+          // The cart decides what can be used (each product's payment settings).
+          if (q.payment_methods.length && !q.payment_methods.includes(method)) setMethod(q.payment_methods[0]);
+          if (channel && !q.epayment_channels.includes(channel)) setChannel("");
+        })
         .catch((e) => { if (n === seq.current) { setQuote(null); setQuoteErr(firstError(e)); } })
         .finally(() => { if (n === seq.current) setQuoting(false); });
     }, 250);
@@ -75,12 +95,15 @@ function Checkout({ slug }: { slug: string }) {
     if (!region) return setErr("Pilih Kota / Kecamatan tujuan.");
     setBusy(true);
     try {
-      const res = await api<Result>(`/public/stores/${slug}/checkout`, { method: "POST", json: {
+      const res = await api<Result & { buyer_token?: string }>(`/public/stores/${slug}/checkout`, { method: "POST", headers: buyerHeaders(slug), json: {
+        ...(!buyer && makeAccount ? { create_account: true, password } : {}),
         ...form, email: form.email || undefined, notes: form.notes || undefined, coupon_code: coupon || undefined,
-        items, region_id: region.id, courier: quote?.shipping?.code ?? courier, payment_method: method, ...getAttribution(), ...getMetaIds(),
+        items, region_id: region.id, courier: quote?.shipping?.code ?? courier, payment_method: method,
+        payment_channel: method === "epayment" && channel ? channel : undefined, ...getAttribution(), ...getMetaIds(),
       } });
       window.dispatchEvent(new CustomEvent("formku:purchase", { detail: res.order }));
       cart.clear();
+      if (res.buyer_token) { setBuyerToken(slug, res.buyer_token); setBuyer({ id: 0, name: form.customer_name, phone: form.phone, email: form.email || null, since: null }); }
       setResult(res);
       window.scrollTo({ top: 0 });
       if (res.payment_url) location.href = res.payment_url;
@@ -145,6 +168,7 @@ function Checkout({ slug }: { slug: string }) {
             <MessageCircle size={18} />{result.cod_confirm_chat ? "Konfirmasi pesanan via WhatsApp" : "Chat penjual via WhatsApp"}
           </a>
         )}
+        {buyer && <Link href={`/toko/${slug}/akun`} className="mt-3 block text-center text-sm font-semibold" style={{ color: "var(--s-primary)" }}>Lihat di Pesanan Saya · chat penjual</Link>}
         <Link href={`/toko/${slug}`} className="mt-4 block text-center text-sm font-semibold underline">Belanja lagi</Link>
       </div>,
     );
@@ -166,7 +190,11 @@ function Checkout({ slug }: { slug: string }) {
       <input name="website" className="hidden" tabIndex={-1} autoComplete="off" />
       <div className="space-y-5">
         <section className="s-card p-5">
-          <h2 className="s-h mb-4 text-lg font-bold">Data Penerima</h2>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <h2 className="s-h mr-auto text-lg font-bold">Data Penerima</h2>
+            {buyer ? <span className="text-xs opacity-70">Masuk sebagai <b>{buyer.name}</b> · <button type="button" className="underline" onClick={() => { setBuyerToken(slug, null); setBuyer(null); }}>bukan kamu?</button></span>
+              : <Link href={`/toko/${slug}/akun`} className="text-xs font-semibold underline" style={{ color: "var(--s-primary)" }}>Sudah punya akun? Masuk</Link>}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <input required className={input} placeholder="Nama lengkap" value={form.customer_name} onChange={set("customer_name")} autoComplete="name" />
             <input required className={input} placeholder="No. WhatsApp (08…)" inputMode="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" />
@@ -174,6 +202,15 @@ function Checkout({ slug }: { slug: string }) {
             <div className="sm:col-span-2"><RegionSelect value={region?.id} label={region?.label} onChange={(r) => { setRegion(r); setCourier(undefined); }} /></div>
             <textarea required className={`${input} sm:col-span-2`} rows={3} placeholder="Alamat lengkap (jalan, no. rumah, RT/RW, patokan)" value={form.address} onChange={set("address")} autoComplete="street-address" />
             <textarea className={`${input} sm:col-span-2`} rows={2} placeholder="Catatan untuk penjual (opsional)" value={form.notes} onChange={set("notes")} />
+            {!buyer && (
+              <div className="sm:col-span-2 rounded-lg p-3 text-sm" style={{ background: "color-mix(in srgb, var(--s-primary) 6%, transparent)" }}>
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input type="checkbox" className="mt-0.5" checked={makeAccount} onChange={(e) => setMakeAccount(e.target.checked)} style={{ accentColor: "var(--s-primary)" }} />
+                  <span><b>Buat akun sekalian</b><span className="block text-xs opacity-70">Lihat riwayat & status pesanan, dan chat langsung dengan penjual.</span></span>
+                </label>
+                {makeAccount && <input type="password" required minLength={6} className={`${input} mt-2.5`} placeholder="Buat kata sandi (min. 6 karakter)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />}
+              </div>
+            )}
           </div>
         </section>
         <section className="s-card p-5">
@@ -184,14 +221,32 @@ function Checkout({ slug }: { slug: string }) {
         </section>
         <section className="s-card p-5">
           <h2 className="s-h mb-4 text-lg font-bold">Pembayaran</h2>
-          <div className="space-y-2">
-            {data.payment_methods.map((m) => (
-              <label key={m} className={`s-r flex cursor-pointer items-center gap-3 border px-3 py-3 text-sm ${method === m ? "border-[var(--s-primary)]" : "border-black/10"}`}>
-                <input type="radio" name="pm" checked={method === m} onChange={() => setMethod(m)} style={{ accentColor: "var(--s-primary)" }} />
-                <span className="font-semibold">{PAYMENT_LABEL[m] ?? m}</span>
-              </label>
-            ))}
-          </div>
+          {quote && !quote.payment_methods.length ? (
+            <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">Produk di keranjang tidak punya metode pembayaran yang sama. Pesan produknya secara terpisah, ya.</p>
+          ) : (
+            <div className="space-y-2">
+              {(quote?.payment_methods ?? data.payment_methods).map((m) => (
+                <label key={m} className={`s-r flex cursor-pointer items-center gap-3 border px-3 py-3 text-sm ${method === m ? "border-[var(--s-primary)]" : "border-black/10"}`}>
+                  <input type="radio" name="pm" checked={method === m} onChange={() => setMethod(m)} style={{ accentColor: "var(--s-primary)" }} />
+                  <span className="font-semibold">{PAYMENT_LABEL[m] ?? m}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          {method === "epayment" && (quote?.epayment_channels.length ?? 0) > 0 && (
+            <div className="mt-3">
+              <p className="mb-2 text-sm font-semibold">Pilih cara bayar</p>
+              <div className="grid grid-cols-2 gap-2">
+                {EPAYMENT_CHANNELS.filter(([k]) => quote!.epayment_channels.includes(k)).map(([k, label, logo]) => (
+                  <label key={k} className={`s-r flex cursor-pointer items-center gap-2 border px-2.5 py-2.5 text-xs font-semibold ${channel === k ? "border-[var(--s-primary)]" : "border-black/10"}`}>
+                    <input type="radio" name="channel" checked={channel === k} onChange={() => setChannel(k)} style={{ accentColor: "var(--s-primary)" }} />
+                    <BankLogo bank={logo} small />{label}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-xs opacity-60">Kosongkan untuk memilih nanti di halaman pembayaran.</p>
+            </div>
+          )}
         </section>
       </div>
 
@@ -238,7 +293,7 @@ function Checkout({ slug }: { slug: string }) {
           </> : <p className="flex items-center gap-2 opacity-60"><Loader2 size={14} className="animate-spin" />Menghitung…</p>}
         </div>
         {err && <p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">{err}</p>}
-        <button type="submit" disabled={busy || !!quoteErr || !quote || (!!region && !quote.shipping)} className="s-btn mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-sm font-bold disabled:opacity-50">
+        <button type="submit" disabled={busy || !!quoteErr || !quote || (!!region && !quote.shipping) || !quote.payment_methods.length} className="s-btn mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-sm font-bold disabled:opacity-50">
           {busy && <Loader2 size={16} className="animate-spin" />}Buat Pesanan
         </button>
       </aside>

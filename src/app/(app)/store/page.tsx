@@ -288,7 +288,7 @@ export default function StorePage() {
                 ))}
               </div>
               <label className="block text-sm"><span className="mb-1 block font-semibold text-slate-700">Alamat (tampil di bagian Kontak)</span><textarea className="textarea" rows={2} value={s.settings.address ?? ""} onChange={(e) => setting("address", e.target.value)} /></label>
-              <Toggle checked={s.settings.floating_whatsapp !== false} onChange={(v) => setting("floating_whatsapp", v)} label="Tombol WhatsApp melayang" />
+              <Toggle checked={s.settings.floating_whatsapp !== false} onChange={(v) => setting("floating_whatsapp", v)} label="Tombol chat melayang" hint="Membuka Chat Toko; chatnya masuk ke Kotak Masuk Pesanin." />
               <div>
                 <p className="mb-1.5 text-sm font-semibold text-slate-700">Metode pembayaran</p>
                 {(["cod", "bank_transfer", "epayment"] as const).map((m) => {

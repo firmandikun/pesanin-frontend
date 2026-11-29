@@ -1,12 +1,12 @@
 "use client";
 import {
   Box, Check, ChevronLeft, ChevronRight, Copy, Home, Leaf, MapPin, MessageCircle, Minus, Plus, Search, ShieldCheck, ShoppingBag, ShoppingCart, Star,
-  Store as StoreIcon, Tag, Ticket, Trash2, Truck, X, Zap,
+  Store as StoreIcon, Tag, Ticket, Trash2, Truck, UserRound, X, Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { PAYMENT_LABEL, rupiah } from "@/lib/api";
-import { CartLine, fontsHref, PublicStore, StoreProduct, StoreSection, StoreStyle, themeVars, unitPrice, useCart } from "@/lib/store";
+import { buyerToken, CartLine, fontsHref, PublicStore, StoreProduct, StoreSection, StoreStyle, themeVars, unitPrice, useCart } from "@/lib/store";
 
 /* ── Shared bits ─────────────────────────────────────────────────────────────── */
 
@@ -75,7 +75,6 @@ export function StoreShell({ ctx, children, query = "", onSearch, cart, onChecko
     return () => window.removeEventListener("store:cart", open);
   }, []);
   const announce = store.sections.find((s) => s.enabled !== false && s.type === "announcement" && s.text);
-  const wa = store.settings.whatsapp;
   const submit = (e: React.FormEvent) => { e.preventDefault(); onSearch?.(q.trim()); };
 
   return (
@@ -95,11 +94,11 @@ export function StoreShell({ ctx, children, query = "", onSearch, cart, onChecko
 
       <Footer ctx={ctx} />
 
-      {wa && store.settings.floating_whatsapp !== false && !hideFloat && (
-        <a href={ctx.preview ? undefined : waLink(wa, `Halo ${store.name}, saya mau tanya produk.`)} target="_blank" rel="noreferrer"
-          className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg transition hover:scale-105" aria-label="Chat WhatsApp">
+      {store.settings.floating_whatsapp !== false && !hideFloat && (
+        <Link href={href("/akun?tab=chat")} title={`Chat ${store.name}`}
+          className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition hover:scale-105" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }} aria-label="Chat dengan toko">
           <MessageCircle size={26} />
-        </a>
+        </Link>
       )}
       {drawer && <CartDrawer ctx={ctx} cart={cart} onClose={() => setDrawer(false)} onCheckout={() => { setDrawer(false); onCheckout(); }} />}
     </div>
@@ -115,12 +114,18 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
   const logo = (size = "h-10 w-10", light = false) => store.settings.logo ? <img src={store.settings.logo} alt="" className={`${size} rounded-full object-cover`} /> : (
     <span className={`s-h flex ${size} shrink-0 items-center justify-center rounded-full text-base font-bold`} style={{ background: light ? "var(--s-accent)" : "var(--s-primary)", color: light ? "var(--s-on-accent)" : "var(--s-on-primary)" }}>{store.name.slice(0, 1).toUpperCase()}</span>
   );
-  const cartBtn = (light = false) => (
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => { setSignedIn(!ctx.preview && !!buyerToken(store.slug)); }, [ctx.preview, store.slug]);
+  const cartBtn = (light = false) => (<>
+    <Link href={href("/akun")} className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${light ? "hover:bg-white/10" : "hover:bg-black/5"}`} aria-label={signedIn ? "Akun saya" : "Masuk / Daftar"} title={signedIn ? "Akun saya" : "Masuk / Daftar"}>
+      <UserRound size={21} />
+      {signedIn && <span className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />}
+    </Link>
     <button onClick={openCart} className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${light ? "hover:bg-white/10" : "hover:bg-black/5"}`} aria-label="Keranjang">
       {style === "butik" ? <ShoppingBag size={21} /> : <ShoppingCart size={22} />}
       {count > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold" style={{ background: light ? "var(--s-accent)" : "var(--s-primary)", color: light ? "var(--s-on-accent)" : "var(--s-on-primary)" }}>{count > 99 ? "99+" : count}</span>}
     </button>
-  );
+  </>);
   const cats = (cls: string, linkCls: string) => data.categories.length > 0 && (
     <nav className={`s-noscroll mx-auto flex max-w-[1760px] overflow-x-auto px-4 sm:px-6 lg:px-[4vw] ${cls}`}>
       <Link href={href()} className={`shrink-0 ${linkCls}`}>Beranda</Link>
@@ -880,7 +885,6 @@ export function ProductPage({ data, preview, productSlug, onCheckout }: { data: 
       <button disabled={!p.in_stock} onClick={() => go(true)} className="s-btn py-3 text-sm font-bold disabled:opacity-40">{p.in_stock ? "Beli Sekarang" : "Stok Habis"}</button>
     </div>
   );
-  const wa = data.store.settings.whatsapp;
 
   return (
     <StoreShell ctx={ctx} cart={cart} onSearch={search} onCheckout={onCheckout} hideFloat>
@@ -951,7 +955,7 @@ export function ProductPage({ data, preview, productSlug, onCheckout }: { data: 
             <div className="s-line mt-6 flex items-center gap-3 border-t pt-5">
               {data.store.settings.logo ? <img src={data.store.settings.logo} alt="" className="h-11 w-11 rounded-full object-cover" /> : <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}><StoreIcon size={20} /></span>}
               <div className="min-w-0 flex-1"><p className="truncate font-semibold">{data.store.name}</p>{data.origin && <p className="s-muted truncate text-xs">{titleCase(data.origin)}</p>}</div>
-              {wa && <a href={preview ? undefined : waLink(wa, `Halo, saya mau tanya ${p.name}`)} target="_blank" rel="noreferrer" className="s-out flex items-center gap-1.5 px-3 py-2 text-xs font-bold"><MessageCircle size={14} />Chat</a>}
+              <Link href={ctx.href(`/akun?tab=chat&produk=${encodeURIComponent(p.slug)}`)} className="s-out flex items-center gap-1.5 px-3 py-2 text-xs font-bold"><MessageCircle size={14} />Chat</Link>
             </div>
           </div>
         </div>
@@ -969,7 +973,7 @@ export function ProductPage({ data, preview, productSlug, onCheckout }: { data: 
 
       {/* Mobile: the buy bar stays in reach. */}
       <div className="s-card s-line fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t p-2.5 lg:hidden">
-        {wa && <a href={preview ? undefined : waLink(wa, `Halo, saya mau tanya ${p.name}`)} className="s-line flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-md border text-[10px]" aria-label="Chat"><MessageCircle size={17} />Chat</a>}
+        <Link href={ctx.href(`/akun?tab=chat&produk=${encodeURIComponent(p.slug)}`)} className="s-line flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-md border text-[10px]" aria-label="Chat dengan toko"><MessageCircle size={17} />Chat</Link>
         {actions("flex-1")}
       </div>
       {toast && (

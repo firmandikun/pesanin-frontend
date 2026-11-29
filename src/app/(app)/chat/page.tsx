@@ -14,7 +14,7 @@ import { ChatLabel, keyQuery, labelTone, QuickReply, TeamLite, ThreadKey } from 
 import { LabelPicker } from "@/components/inbox/LabelPicker";
 import { ThreadSidebar } from "@/components/inbox/ThreadSidebar";
 
-type Channel = "shopee" | "facebook" | "instagram" | "whatsapp";
+type Channel = "shopee" | "facebook" | "instagram" | "whatsapp" | "store";
 type Conv = { channel: Channel; source_id: number | string; source_name: string; id: string; to_id: number | string; name: string; avatar: string | null; unread: number; pinned: boolean; last_text: string; last_from_me: boolean; at: string | null;
   status?: "open" | "done"; assigned_to?: number | null; assignee?: string | null; labels?: string[]; customer_id?: number | null };
 type Msg = { id: string; from_me: boolean; type: string; text: string; image: string | null; images?: string[]; video?: string | null; duration?: number | null; link?: string | null; at: string | null; read?: boolean | null; status?: string | null; system?: boolean;
@@ -65,6 +65,7 @@ const CHANNEL: Record<Channel, { label: string; tone: string; dot: string }> = {
   facebook: { label: "Facebook", tone: "bg-blue-50 text-[#1877f2]", dot: "bg-[#1877f2]" },
   instagram: { label: "Instagram", tone: "bg-pink-50 text-[#d6249f]", dot: "bg-gradient-to-br from-[#fd5949] via-[#d6249f] to-[#285AEB]" },
   whatsapp: { label: "WhatsApp", tone: "bg-emerald-50 text-[#128c7e]", dot: "bg-[#25d366]" },
+  store: { label: "Toko Online", tone: "bg-violet-50 text-violet-700", dot: "bg-violet-600" },
 };
 /** Channel style; an unknown channel from the server gets a neutral one instead of crashing the inbox. */
 const ch = (c: string) => CHANNEL[c as Channel] ?? { label: c ? c[0].toUpperCase() + c.slice(1) : "Chat", tone: "bg-slate-100 text-slate-600", dot: "bg-slate-400" };
@@ -178,6 +179,8 @@ function Chat() {
 
   const open = (c: Conv) => {
     setActive(c); setErr(""); setDraft("");
+    // Opening reads it (the server marks it read): clear its badge now instead of after the next reload.
+    if (c.unread > 0) setList((l) => l && { ...l, unread: Math.max(0, l.unread - c.unread), conversations: l.conversations.map((x) => (sameConv(x, c) ? { ...x, unread: 0 } : x)) });
     if (preview) { setMsgs(SAMPLE.find((s) => s.conv.id === c.id)?.msgs ?? []); return; }
     setMsgs(null);
     api<{ messages: Msg[] }>(`/chat/${c.channel}/${c.source_id}/${c.id}`).then((r) => setMsgs(r.messages)).catch((e) => { setMsgs([]); setErr(e instanceof ApiError ? e.message : "Gagal memuat pesan"); });
@@ -238,13 +241,14 @@ function Chat() {
   // Photo to a Shopee buyer: uploaded to Shopee chat, then sent as an image message.
   const fileRef = useRef<HTMLInputElement>(null);
   const sendImage = async (file?: File) => {
-    if (!file || !active || active.channel !== "shopee" || preview) return;
-    if (file.size > 10 * 1024 * 1024) { setErr("Gambar maksimal 10 MB."); return; }
+    if (!file || !active || !["shopee", "store"].includes(active.channel) || preview) return;
+    const max = active.channel === "store" ? 5 : 10;
+    if (file.size > max * 1024 * 1024) { setErr(`Gambar maksimal ${max} MB.`); return; }
     setBusy(true); setErr("");
     try {
       const fd = new FormData();
       fd.append("to_id", String(active.to_id)); fd.append("file", file);
-      const r = await api<{ message: Msg }>(`/chat/shopee/${active.source_id}/image`, { method: "POST", body: fd });
+      const r = await api<{ message: Msg }>(`/chat/${active.channel}/${active.source_id}/image`, { method: "POST", body: fd });
       setMsgs((m) => [...(m ?? []), r.message]);
     } catch (e) { setErr(e instanceof ApiError ? e.message : "Gagal mengirim gambar"); } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
@@ -444,10 +448,10 @@ function Chat() {
                     )) : <p className="px-2.5 py-2 text-xs text-slate-500">{replies.length ? "Tidak ada balasan cepat yang cocok." : "Belum ada balasan cepat."} <Link href="/chat/quick-replies" className="font-semibold text-brand-600">Kelola balasan cepat</Link></p>}
                   </div>
                 )}
-                {active.channel === "shopee" && !preview && (
+                {(active.channel === "shopee" || active.channel === "store") && !preview && (
                   <>
                     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={(e) => sendImage(e.target.files?.[0])} />
-                    <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} title="Kirim gambar (video belum didukung Shopee API, kirim lewat aplikasi Shopee)"
+                    <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} title={active.channel === "shopee" ? "Kirim gambar (video belum didukung Shopee API, kirim lewat aplikasi Shopee)" : "Kirim gambar"}
                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-brand-600 disabled:opacity-40"><ImagePlus size={17} /></button>
                   </>
                 )}

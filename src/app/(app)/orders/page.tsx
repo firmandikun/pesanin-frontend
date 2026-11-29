@@ -28,6 +28,10 @@ const canTrackWeb = (o: Order) => !!o.tracking_number && !o.is_abandoned;
 const awaitingResi = (o: Order) => o.shipping_provider === "kiriminaja" && !!o.shipping_ref && !o.tracking_number;
 const canInputResi = (o: Order) => !!o.courier && o.shipping_status === "not_shipped" && !o.is_abandoned && !o.is_dropship && !awaitingResi(o)
   && !["cancelled", "refunded"].includes(o.status) && (o.payment_method === "cod" || o.payment_status === "paid");
+/** Courier pickup can be booked only while there is no resi yet (the backend refuses a second booking too). */
+const canBook = (o: Order) => canInputResi(o) && !o.tracking_number;
+/** Manual resi can be typed in, or corrected later; a resi issued by a courier booking is not edited by hand. */
+const canEditResi = (o: Order) => canInputResi(o) && !(o.tracking_number && o.shipping_provider === "kiriminaja" && o.shipping_ref);
 const labelUrl = (ids: number[]) => `/orders/labels?ids=${ids.join(",")}&auto=1`;
 
 const TITLES: Record<string, string> = { all: "Pesanan Media Sosial", abandoned: "Checkout Ditinggalkan", archived: "Pesanan Diarsipkan" };
@@ -256,7 +260,7 @@ function Orders() {
                 </Select>
               </>
             )}
-            {booking && selectedOrders.some((o) => canInputResi(o) && !o.locked) && <RowAction wide={false} tone="shopee" icon={Truck} busy={shipping.length > 1} onClick={() => bookCourier(selectedOrders.filter((o) => canInputResi(o) && !o.locked).map((o) => o.id))}>Pesan kurir ({selectedOrders.filter((o) => canInputResi(o) && !o.locked).length})</RowAction>}
+            {booking && selectedOrders.some((o) => canBook(o) && !o.locked) && <RowAction wide={false} tone="shopee" icon={Truck} busy={shipping.length > 1} onClick={() => bookCourier(selectedOrders.filter((o) => canBook(o) && !o.locked).map((o) => o.id))}>Pesan kurir ({selectedOrders.filter((o) => canBook(o) && !o.locked).length})</RowAction>}
             {selectedOrders.some(canPrintWeb) && <RowAction wide={false} tone="primary" icon={Printer} href={labelUrl(selectedOrders.filter(canPrintWeb).map((o) => o.id))}>Cetak resi ({selectedOrders.filter(canPrintWeb).length})</RowAction>}
             {view === "all" && <button className="btn-outline btn-sm" onClick={() => bulk({ action: "archive" })}><Archive size={14} />Arsipkan</button>}
             {view === "archived" && <button className="btn-outline btn-sm" onClick={() => bulk({ action: "unarchive" })}><ArchiveRestore size={14} />Kembalikan</button>}
@@ -308,9 +312,9 @@ function Orders() {
                   <td className={actionCell} onClick={(e) => e.stopPropagation()}>
                     <div className="flex flex-col gap-1.5">
                       <RowAction icon={Info} onClick={() => setDetail(o)}>Detail</RowAction>
-                      {canInputResi(o) && booking && !o.locked && <RowAction tone="shopee" icon={Truck} busy={shipping.includes(o.id)} onClick={() => setBookTarget(o)}>Pesan kurir</RowAction>}
+                      {canBook(o) && booking && !o.locked && <RowAction tone="shopee" icon={Truck} busy={shipping.includes(o.id)} onClick={() => setBookTarget(o)}>Pesan kurir</RowAction>}
                       {awaitingResi(o) && <RowAction icon={PackageSearch} busy={checking === o.id} onClick={() => checkResi(o)}>Cek resi</RowAction>}
-                      {canInputResi(o) && <RowAction icon={Truck} busy={shipping.includes(o.id)} onClick={() => inputResi(o)}>Input resi</RowAction>}
+                      {canEditResi(o) && <RowAction icon={Truck} busy={shipping.includes(o.id)} onClick={() => inputResi(o)}>{o.tracking_number ? "Ubah resi" : "Input resi"}</RowAction>}
                       {canPrintWeb(o) && <RowAction tone="primary" icon={Printer} href={labelUrl([o.id])}>Cetak resi</RowAction>}
                       {canTrackWeb(o) && <RowAction icon={PackageSearch} onClick={() => setTrack(o)}>Lacak resi</RowAction>}
                     </div>

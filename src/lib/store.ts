@@ -140,3 +140,20 @@ export function useCart(slug: string) {
 
   return { lines, add, setQty, clear, count: lines.reduce((t, l) => t + l.qty, 0) };
 }
+
+/* ── Buyer account (per store) ───────────────────────────────────────────────── */
+
+export type Buyer = { id: number; name: string; phone: string; email: string | null; since: string | null };
+const buyerKey = (slug: string) => `pesanin_buyer_${slug}`;
+
+export function buyerToken(slug: string): string | null {
+  try { return localStorage.getItem(buyerKey(slug)); } catch { return null; }
+}
+export function setBuyerToken(slug: string, token: string | null) {
+  try { if (token) localStorage.setItem(buyerKey(slug), token); else localStorage.removeItem(buyerKey(slug)); } catch { /* private mode */ }
+}
+/** Header for buyer requests; kept apart from the seller's Bearer token. */
+export const buyerHeaders = (slug: string): Record<string, string> => {
+  const t = buyerToken(slug);
+  return t ? { "X-Buyer-Token": t } : {};
+};
