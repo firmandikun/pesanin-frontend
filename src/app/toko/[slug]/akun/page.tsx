@@ -6,14 +6,15 @@ import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 import { StoreShell, storeCtx } from "@/components/store/Storefront";
 import { useStoreData } from "@/components/store/useStoreData";
 import { api, ApiError, PAYMENT_LABEL, rupiah, SHIPPING_LABEL } from "@/lib/api";
-import { Buyer, buyerHeaders, buyerToken, setBuyerToken, StoreProduct, useCart } from "@/lib/store";
+import { Buyer, buyerHeaders, buyerToken, setBuyerToken, StoreProduct, unitPrice, useCart } from "@/lib/store";
 
 type Line = { name: string; variant: string | null; qty: number; price: number; image: string | null };
 type BuyerOrder = {
   code: string; created_at: string | null; status: string; payment_status: string; payment_method: string; shipping_status: string; courier: string | null;
   tracking_number: string | null; items: Line[]; subtotal: number; shipping_cost: number; discount: number; cod_fee: number; total: number; payment_url: string | null;
 };
-type Msg = { id: string; from_me: boolean; text: string; image?: string | null; at: string | null };
+type MsgProduct = { slug: string; name: string; variant: string | null; price: number; image: string | null; url?: string };
+type Msg = { id: string; from_me: boolean; text: string; image?: string | null; product?: MsgProduct | null; at: string | null };
 
 const firstError = (e: unknown) => e instanceof ApiError ? Object.values(e.errors ?? {}).flat()[0] ?? e.message : "Terjadi kesalahan, coba lagi.";
 const date = (s: string | null) => s ? new Date(s).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
@@ -73,7 +74,7 @@ function Account({ slug }: { slug: string }) {
               ))}
             </div>
             {tab === "orders" && <Orders slug={slug} />}
-            {tab === "chat" && <Chat slug={slug} storeName={data.store.name} product={data.products.find((p) => p.slug === sp.get("produk"))} />}
+            {tab === "chat" && <Chat slug={slug} storeName={data.store.name} product={data.products.find((p) => p.slug === sp.get("produk"))} variant={sp.get("varian")} />}
             {tab === "profile" && <Profile slug={slug} buyer={buyer} onSaved={setBuyer} />}
           </>
         )}
@@ -244,10 +245,14 @@ function Orders({ slug }: { slug: string }) {
   );
 }
 
-function Chat({ slug, storeName, product }: { slug: string; storeName: string; product?: StoreProduct }) {
+function Chat({ slug, storeName, product, variant }: { slug: string; storeName: string; product?: StoreProduct; variant?: string | null }) {
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
-  // From a product page: start with a question about that product (the buyer can still edit it).
-  const [text, setText] = useState(product ? `Halo kak, saya mau tanya tentang ${product.name}. ${typeof location !== "undefined" ? `${location.origin}/toko/${slug}/p/${product.slug}` : ""}`.trim() : "");
+  // From a product page: the product is attached to the next message, so the seller sees exactly what is asked about.
+  const [attach, setAttach] = useState<MsgProduct | null>(product ? {
+    slug: product.slug, name: product.name, variant: product.variants.some((v) => v.name === variant) ? variant ?? null : null,
+    price: unitPrice(product, variant ?? null, 1), image: product.variants.find((v) => v.name === variant)?.image || product.images[0] || null,
+  } : null);
+  const [text, setText] = useState(product ? "Halo kak, saya mau tanya produk ini." : "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -270,8 +275,9 @@ function Chat({ slug, storeName, product }: { slug: string; storeName: string; p
     if (!text.trim()) return;
     setBusy(true); setErr("");
     try {
-      const r = await api<{ message: Msg }>(`/public/stores/${slug}/account/messages`, { method: "POST", headers: buyerHeaders(slug), json: { text } });
-      setMsgs((m) => [...(m ?? []), r.message]); setText("");
+      const r = await api<{ message: Msg }>(`/public/stores/${slug}/account/messages`, { method: "POST", headers: buyerHeaders(slug),
+        json: { text, ...(attach ? { product: attach.slug, variant: attach.variant ?? undefined } : {}) } });
+      setMsgs((m) => [...(m ?? []), r.message]); setText(""); setAttach(null);
     } catch (e2) { setErr(firstError(e2)); } finally { setBusy(false); }
   };
   return (
@@ -282,6 +288,7 @@ function Chat({ slug, storeName, product }: { slug: string; storeName: string; p
           : msgs.map((m) => (
             <div key={m.id} className={`flex ${m.from_me ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${m.from_me ? "rounded-br-sm" : "s-card rounded-bl-sm shadow-sm"}`} style={m.from_me ? { background: "var(--s-primary)", color: "var(--s-on-primary)" } : undefined}>
+                {m.product && <ProductChip p={m.product} href={`/toko/${slug}/p/${m.product.slug}`} />}
                 {m.image && <a href={m.image} target="_blank" rel="noreferrer"><img src={m.image} alt="Gambar" className="mb-1 max-h-64 rounded-xl object-cover" /></a>}
                 {m.text && <p className="whitespace-pre-line break-words">{m.text}</p>}
                 <p className="mt-0.5 text-right text-[10px] opacity-60">{m.at ? new Date(m.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}</p>
@@ -291,7 +298,14 @@ function Chat({ slug, storeName, product }: { slug: string; storeName: string; p
         <div ref={end} />
       </div>
       {err && <p className="bg-rose-50 px-4 py-2 text-xs text-rose-700">{err}</p>}
-      <form onSubmit={send} className="s-line flex gap-2 border-t p-3">
+      {attach && (
+        <div className="s-line flex items-center gap-2 border-t px-3 pt-2.5">
+          <span className="s-muted shrink-0 text-[11px] font-semibold">Tanya produk:</span>
+          <div className="min-w-0 flex-1"><ProductChip p={attach} compact /></div>
+          <button type="button" onClick={() => setAttach(null)} className="s-muted shrink-0 px-1 text-lg leading-none" aria-label="Lepas produk">×</button>
+        </div>
+      )}
+      <form onSubmit={send} className={`s-line flex gap-2 p-3 ${attach ? "" : "border-t"}`}>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => sendImage(e.target.files?.[0])} />
         <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="s-line flex h-10 w-10 shrink-0 items-center justify-center rounded-full border disabled:opacity-40" aria-label="Kirim gambar" title="Kirim gambar"><ImagePlus size={17} /></button>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Tulis pesan…" className="s-line min-w-0 flex-1 rounded-full border bg-white px-4 py-2.5 text-sm outline-none focus:border-[var(--s-primary)]" />
@@ -299,6 +313,21 @@ function Chat({ slug, storeName, product }: { slug: string; storeName: string; p
       </form>
     </div>
   );
+}
+
+/** The product a chat message is about: photo, name, variant and price. */
+function ProductChip({ p, href, compact }: { p: MsgProduct; href?: string; compact?: boolean }) {
+  const body = (
+    <span className={`flex items-center gap-2.5 rounded-xl bg-white text-left text-slate-800 ring-1 ring-black/10 ${compact ? "p-1.5" : "mb-1.5 p-2"}`}>
+      {p.image ? <img src={p.image} alt="" className={`${compact ? "h-9 w-9" : "h-12 w-12"} shrink-0 rounded-lg object-cover`} /> : <span className={`${compact ? "h-9 w-9" : "h-12 w-12"} shrink-0 rounded-lg bg-slate-100`} />}
+      <span className="min-w-0 text-xs">
+        <span className="line-clamp-1 font-semibold">{p.name}</span>
+        {p.variant && <span className="block text-slate-500">Varian: {p.variant}</span>}
+        <span className="block font-bold" style={{ color: "var(--s-primary)" }}>{rupiah(p.price)}</span>
+      </span>
+    </span>
+  );
+  return href ? <Link href={href} className="block">{body}</Link> : body;
 }
 
 function Profile({ slug, buyer, onSaved }: { slug: string; buyer: Buyer; onSaved: (b: Buyer) => void }) {

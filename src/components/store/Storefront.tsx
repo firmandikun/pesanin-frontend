@@ -955,7 +955,7 @@ export function ProductPage({ data, preview, productSlug, onCheckout }: { data: 
             <div className="s-line mt-6 flex items-center gap-3 border-t pt-5">
               {data.store.settings.logo ? <img src={data.store.settings.logo} alt="" className="h-11 w-11 rounded-full object-cover" /> : <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}><StoreIcon size={20} /></span>}
               <div className="min-w-0 flex-1"><p className="truncate font-semibold">{data.store.name}</p>{data.origin && <p className="s-muted truncate text-xs">{titleCase(data.origin)}</p>}</div>
-              <Link href={ctx.href(`/akun?tab=chat&produk=${encodeURIComponent(p.slug)}`)} className="s-out flex items-center gap-1.5 px-3 py-2 text-xs font-bold"><MessageCircle size={14} />Chat</Link>
+              <Link href={ctx.href(`/akun?tab=chat&produk=${encodeURIComponent(p.slug)}${variant ? `&varian=${encodeURIComponent(variant)}` : ""}`)} className="s-out flex items-center gap-1.5 px-3 py-2 text-xs font-bold"><MessageCircle size={14} />Chat</Link>
             </div>
           </div>
         </div>
@@ -973,7 +973,7 @@ export function ProductPage({ data, preview, productSlug, onCheckout }: { data: 
 
       {/* Mobile: the buy bar stays in reach. */}
       <div className="s-card s-line fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t p-2.5 lg:hidden">
-        <Link href={ctx.href(`/akun?tab=chat&produk=${encodeURIComponent(p.slug)}`)} className="s-line flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-md border text-[10px]" aria-label="Chat dengan toko"><MessageCircle size={17} />Chat</Link>
+        <Link href={ctx.href(`/akun?tab=chat&produk=${encodeURIComponent(p.slug)}${variant ? `&varian=${encodeURIComponent(variant)}` : ""}`)} className="s-line flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-md border text-[10px]" aria-label="Chat dengan toko"><MessageCircle size={17} />Chat</Link>
         {actions("flex-1")}
       </div>
       {toast && (

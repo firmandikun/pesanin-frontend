@@ -18,7 +18,9 @@ type Channel = "shopee" | "facebook" | "instagram" | "whatsapp" | "store";
 type Conv = { channel: Channel; source_id: number | string; source_name: string; id: string; to_id: number | string; name: string; avatar: string | null; unread: number; pinned: boolean; last_text: string; last_from_me: boolean; at: string | null;
   status?: "open" | "done"; assigned_to?: number | null; assignee?: string | null; labels?: string[]; customer_id?: number | null };
 type Msg = { id: string; from_me: boolean; type: string; text: string; image: string | null; images?: string[]; video?: string | null; duration?: number | null; link?: string | null; at: string | null; read?: boolean | null; status?: string | null; system?: boolean;
-  order?: { sn: string; id: number | null; status: string | null; total: number | null; name: string | null; image: string | null; count: number | null } | null };
+  order?: { sn: string; id: number | null; status: string | null; total: number | null; name: string | null; image: string | null; count: number | null } | null;
+  /** Toko Online: the product the buyer asked about from its page. */
+  product?: { slug: string; name: string; variant: string | null; price: number; image: string | null; url?: string } | null };
 
 const ORDER_STATUS: Record<string, string> = {
   UNPAID: "Belum Bayar", READY_TO_SHIP: "Perlu Dikirim", PROCESSED: "Diproses", SHIPPED: "Dikirim", TO_CONFIRM_RECEIVE: "Dikirim",
@@ -26,6 +28,20 @@ const ORDER_STATUS: Record<string, string> = {
 };
 
 /** The order the buyer is asking about (Shopee's order card), opening its Rincian Pesanan when Pesanin has it. */
+/** Product a Toko Online buyer asked about (opens the product page). */
+function ProductCard({ p }: { p: NonNullable<Msg["product"]> }) {
+  return (
+    <a href={p.url} target="_blank" rel="noreferrer" className="mb-1.5 flex gap-2.5 rounded-lg bg-slate-50 p-2 text-left text-slate-700 ring-1 ring-slate-200 hover:opacity-90">
+      {p.image ? <img src={p.image} alt="" className="h-12 w-12 rounded object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded bg-slate-200 text-[10px] text-slate-500">Produk</span>}
+      <span className="min-w-0 text-xs">
+        <span className="block font-semibold text-violet-700">Tanya produk</span>
+        <span className="line-clamp-1 block">{p.name}</span>
+        <span className="block text-slate-500">{p.variant ? `${p.variant} · ` : ""}Rp{p.price.toLocaleString("id-ID")}</span>
+      </span>
+    </a>
+  );
+}
+
 function OrderCard({ o }: { o: NonNullable<Msg["order"]> }) {
   const body = (
     <div className="mb-1.5 flex gap-2.5 rounded-lg bg-slate-50 p-2 text-left text-slate-700 ring-1 ring-slate-200">
@@ -395,7 +411,7 @@ function Chat() {
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50 px-4 py-4">
                 {!msgs ? <p className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400"><Loader2 size={15} className="animate-spin" />Memuat pesan…</p>
                   : !msgs.length ? <p className="py-10 text-center text-xs text-slate-400">Belum ada pesan yang bisa ditampilkan dari Shopee untuk percakapan ini.</p>
-                  : msgs.filter((m) => m.text || m.image || m.video || m.order).map((m, i) => m.system ? (
+                  : msgs.filter((m) => m.text || m.image || m.video || m.order || m.product).map((m, i) => m.system ? (
                     // Shopee notice (AI assistant paused, etc.): a small centred note, like in Seller Centre.
                     <div key={m.id} className="flex flex-col items-center gap-1.5">
                       {m.order && <div className="max-w-[85%] rounded-2xl bg-white p-3 ring-1 ring-slate-200/70"><OrderCard o={m.order} /></div>}
@@ -406,6 +422,7 @@ function Chat() {
                     <div key={m.id} className={`flex ${m.from_me ? "justify-end" : "justify-start"}`}>
                       <div className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-sm ${m.from_me ? "rounded-br-md bg-brand-600 text-white" : "rounded-bl-md bg-white text-slate-700"}`}>
                         {m.order && <OrderCard o={m.order} />}
+                        {m.product && <ProductCard p={m.product} />}
                         {m.video ? (
                           <div className="space-y-1">
                             <video src={m.video} poster={m.image ?? undefined} controls preload="metadata" playsInline className="max-h-72 w-64 rounded-lg bg-black" />
