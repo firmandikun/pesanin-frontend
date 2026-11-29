@@ -122,7 +122,7 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
     </button>
   );
   const cats = (cls: string, linkCls: string) => data.categories.length > 0 && (
-    <nav className={`s-noscroll mx-auto flex max-w-[1200px] overflow-x-auto px-4 ${cls}`}>
+    <nav className={`s-noscroll mx-auto flex max-w-[1760px] overflow-x-auto px-4 sm:px-6 lg:px-[4vw] ${cls}`}>
       <Link href={href()} className={`shrink-0 ${linkCls}`}>Beranda</Link>
       {data.categories.map((c) => <Link key={c} href={href(`?kategori=${encodeURIComponent(c)}`)} className={`shrink-0 whitespace-nowrap ${linkCls}`}>{c}</Link>)}
     </nav>
@@ -130,7 +130,7 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
 
   if (style === "butik") return (
     <header className="s-line sticky top-0 z-30 border-b" style={{ background: "color-mix(in srgb, var(--s-bg) 94%, transparent)", backdropFilter: "blur(8px)" }}>
-      <div className="mx-auto grid max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center px-4 py-4">
+      <div className="mx-auto grid max-w-[1760px] grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6 lg:px-[4vw] py-4">
         <button onClick={() => setSearching(!searching)} className="flex h-10 w-10 items-center justify-center" aria-label="Cari"><Search size={19} /></button>
         <Link href={href()} className="flex min-w-0 flex-col items-center text-center">
           <span className="s-h truncate text-xl font-semibold tracking-wide sm:text-2xl">{store.name}</span>
@@ -147,7 +147,7 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
 
   if (style === "bold") return (
     <header className="sticky top-0 z-30" style={{ background: "var(--s-text)", color: "#fff" }}>
-      <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-4 py-3 sm:gap-5">
+      <div className="mx-auto flex max-w-[1760px] items-center gap-3 px-4 sm:px-6 lg:px-[4vw] py-3 sm:gap-5">
         <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">{logo("h-10 w-10", true)}<span className="s-h hidden max-w-[220px] truncate text-lg sm:block">{store.name}</span></Link>
         <form onSubmit={submit} className="flex h-10 min-w-0 flex-1 items-center border-2 border-white/80 bg-white/5">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="CARI PRODUK" className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-bold uppercase tracking-wider text-white outline-none placeholder:text-white/50" />
@@ -160,8 +160,8 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
   );
 
   if (style === "modern") return (
-    <header className="sticky top-0 z-30 px-3 pt-3">
-      <div className="s-card mx-auto max-w-[1200px] rounded-[22px] shadow-[0_10px_30px_-18px_rgba(0,0,0,.35)]">
+    <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6 lg:px-[4vw]">
+      <div className="s-card mx-auto max-w-[1760px] rounded-[22px] shadow-[0_10px_30px_-18px_rgba(0,0,0,.35)]">
         <div className="flex items-center gap-3 px-4 py-2.5 sm:gap-5">
           <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">{logo()}<span className="s-h hidden max-w-[200px] truncate text-[17px] font-bold sm:block">{store.name}</span></Link>
           <form onSubmit={submit} className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full px-4" style={{ background: "color-mix(in srgb, var(--s-primary) 7%, var(--s-bg))" }}>
@@ -177,7 +177,7 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
 
   return (
     <header className="s-card s-line sticky top-0 z-30 border-b">
-      <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-4 py-3 sm:gap-5">
+      <div className="mx-auto flex max-w-[1760px] items-center gap-3 px-4 sm:px-6 lg:px-[4vw] py-3 sm:gap-5">
         <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">
           {logo()}
           <span className="hidden min-w-0 sm:block">
@@ -207,7 +207,7 @@ function Footer({ ctx }: { ctx: StoreCtx }) {
   ].filter(Boolean) as [string, string][];
   return (
     <footer className={`s-line mt-12 border-t ${ctx.style === "bold" ? "" : "s-card"} ${ctx.style === "butik" ? "text-center" : ""}`} style={ctx.style === "bold" ? { background: ctx.data.store.theme.text, color: "#fff", ["--s-text" as string]: "#ffffff" } : undefined}>
-      <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-[1760px] gap-8 px-4 sm:px-6 lg:px-[4vw] py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <p className="s-h text-base font-bold">{store.name}</p>
           {(s.seo_description || s.tagline) && <p className="s-muted mt-2 max-w-md leading-relaxed">{s.seo_description || s.tagline}</p>}
@@ -276,7 +276,7 @@ export function Storefront({ data, preview = false, onCheckout }: { data: Public
   );
 }
 
-const wrap = "mx-auto max-w-[1200px] px-4";
+const wrap = "mx-auto max-w-[1760px] px-4 sm:px-6 lg:px-[4vw]";
 
 function Heading({ title, right }: { title?: string; right?: React.ReactNode }) {
   const style = useContext(StoreStyleCtx);
@@ -312,7 +312,7 @@ function Block({ s, ctx }: { s: StoreSection; ctx: StoreCtx }) {
         <div className={`grid gap-3 ${(s.items?.length ?? 0) >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           {(s.items ?? []).map((b, k) => {
             const inner = (
-              <div className="s-r relative flex aspect-[2.4/1] items-center overflow-hidden p-5 sm:p-6" style={{ background: b.image ? `linear-gradient(90deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.28) 50%, rgba(0,0,0,0) 80%), center 30%/cover url(${b.image})` : gradient(b.bg, b.bg2) }}>
+              <div className="s-r relative flex aspect-[2.4/1] items-center overflow-hidden p-5 sm:p-6" style={{ background: b.image ? `linear-gradient(90deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.28) 50%, rgba(0,0,0,0) 80%), center 30%/cover url(${b.image}), ${gradient(b.bg, b.bg2)}` : gradient(b.bg, b.bg2) }}>
                 {(b.title || b.subtitle) && <div className="relative max-w-[75%]" style={{ color: b.image ? "#fff" : "#fff", textShadow: b.image ? "0 1px 10px rgba(0,0,0,.5)" : undefined }}>
                   <p className="s-h text-lg font-bold leading-tight sm:text-2xl">{b.title}</p>
                   {b.subtitle && <p className="mt-1 text-sm opacity-90">{b.subtitle}</p>}
@@ -455,7 +455,7 @@ function Slider({ s, ctx }: { s: StoreSection; ctx: StoreCtx }) {
         <div className="flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${(i % slides.length) * 100}%)` }}>
           {slides.map((b, k) => (
             <a key={k} href={b.link || (ctx.preview ? undefined : "#produk")} className="block w-full shrink-0">
-              <div className="relative flex aspect-[2/1] w-full items-center overflow-hidden sm:aspect-[3.2/1]" style={{ background: b.image ? `linear-gradient(90deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.28) 50%, rgba(0,0,0,0) 80%), center 30%/cover url(${b.image})` : gradient(b.bg, b.bg2) }}>
+              <div className="relative flex aspect-[2/1] w-full items-center overflow-hidden sm:aspect-[3.2/1]" style={{ background: b.image ? `linear-gradient(90deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.28) 50%, rgba(0,0,0,0) 80%), center 30%/cover url(${b.image}), ${gradient(b.bg, b.bg2)}` : gradient(b.bg, b.bg2) }}>
                 {!b.image && <><div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10" /><div className="absolute -bottom-24 right-24 h-56 w-56 rounded-full bg-white/10" /></>}
                 {(b.title || b.subtitle) && (
                   <div className="relative max-w-[78%] px-6 text-white sm:max-w-[60%] sm:px-12" style={{ textShadow: b.image ? "0 1px 12px rgba(0,0,0,.45)" : undefined }}>
