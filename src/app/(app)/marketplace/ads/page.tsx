@@ -1,4 +1,5 @@
 "use client";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronRight, ExternalLink, HelpCircle, Layers, Loader2, Megaphone, Plus, RefreshCcw, Search, ShieldCheck, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -150,58 +151,46 @@ function CollageThumb({ images, fallbackIcon = "auto" }: { images: (string | nul
 
 /** Iklan Shopee: Seller Centre Shopee Ads style performance dashboard + Individual, Group & Auto Product Ads. */
 export default function ShopeeAds() {
+  const qc = useQueryClient();
   const [range, setRange] = useState(useDefaultRange());
   const [guardKey, setGuardKey] = useState(0);
-  const [shops, setShops] = useState<Shop[]>([]);
   const [shop, setShop] = useState("");
-  const [d, setD] = useState<Data | null>(null);
   const [mainTab, setMainTab] = useState<"list" | "auto">("list");
   const [kindFilter, setKindFilter] = useState<"all" | "manual" | "group" | "auto">("all");
   // Default: only running ads, like what the seller checks first.
   const [statusFilter, setStatusFilter] = useState<string>("ongoing");
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState("");
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const reqId = useRef(0);
   const syncId = useRef(0);
 
-  useEffect(() => {
-    api<{ shops: Shop[] }>("/marketplace/shops").then((r) =>
-      setShops(r.shops.filter((s) => s.status !== "disconnected")),
-    );
-  }, []);
+  const { data: shops = [] } = useQuery({
+    queryKey: ["marketplace-shops"],
+    queryFn: () => api<{ shops: Shop[] }>("/marketplace/shops").then((r) => r.shops.filter((s) => s.status !== "disconnected")),
+    staleTime: 5 * 60_000,
+  });
+
+  const adsParams = new URLSearchParams({
+    from: range.from,
+    to: range.to,
+    all: "1",
+    ...(shop ? { shop } : {}),
+  }).toString();
+
+  const { data: d = null, isFetching: loading } = useQuery({
+    queryKey: ["marketplace-ads", adsParams],
+    queryFn: () => api<Data>(`/marketplace/ads?${adsParams}`),
+    placeholderData: keepPreviousData,
+  });
 
   const load = useCallback(async () => {
-    const cur = ++reqId.current;
-    setLoading(true);
-    try {
-      const res = await api<Data>(
-        `/marketplace/ads?${new URLSearchParams({
-          from: range.from,
-          to: range.to,
-          all: "1",
-          ...(shop ? { shop } : {}),
-        })}`,
-      );
-      if (cur === reqId.current) {
-        setD(res);
-      }
-    } finally {
-      if (cur === reqId.current) {
-        setLoading(false);
-      }
-    }
-  }, [range, shop]);
+    await qc.invalidateQueries({ queryKey: ["marketplace-ads"] });
+  }, [qc]);
 
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
-  }, [load]);
-
-  useEffect(() => {
-    load();
   }, [load]);
 
   // Every time the user changes the date filter or shop, pull fresh Shopee Ads stats from Shopee in the background

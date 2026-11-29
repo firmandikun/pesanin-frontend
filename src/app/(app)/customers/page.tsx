@@ -1,4 +1,5 @@
 "use client";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, MessageCircle, Pencil, Phone, ShoppingBag, Trash2, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -19,22 +20,31 @@ export default function CustomersPage() {
 
 /** Customer CRM: everyone who chatted or was added by hand, with their orders matched by phone. */
 function Customers() {
+  const qc = useQueryClient();
   const sp = useSearchParams();
   const router = useRouter();
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+  useEffect(() => { const t = setTimeout(() => setDebouncedQ(q), 200); return () => clearTimeout(t); }, [q]);
   const [label, setLabel] = useState("");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(PER_PAGE);
-  const [data, setData] = useState<Paginated<Customer> | null>(null);
-  const [labels, setLabels] = useState<ChatLabel[]>([]);
   const [edit, setEdit] = useState<Partial<Customer> | null>(null);
   const detailId = sp.get("id");
 
-  const load = useCallback(() => {
-    api<Paginated<Customer>>(`/customers?${new URLSearchParams({ q, label, page: String(page), per_page: String(perPage) })}`).then(setData);
-    api<{ data: ChatLabel[] }>("/chat-labels").then((r) => setLabels(r.data));
-  }, [q, label, page, perPage]);
-  useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
+  const qStr = new URLSearchParams({ q: debouncedQ, label, page: String(page), per_page: String(perPage) }).toString();
+  const { data = null } = useQuery({
+    queryKey: ["customers", "list", qStr],
+    queryFn: () => api<Paginated<Customer>>(`/customers?${qStr}`),
+    placeholderData: keepPreviousData,
+  });
+  const { data: labelsRes } = useQuery({
+    queryKey: ["chat-labels"],
+    queryFn: () => api<{ data: ChatLabel[] }>("/chat-labels"),
+    staleTime: 5 * 60_000,
+  });
+  const labels = labelsRes?.data ?? [];
+  const load = useCallback(() => { qc.invalidateQueries({ queryKey: ["customers"] }); }, [qc]);
   useEffect(() => setPage(1), [q, label]);
 
   const remove = async (c: Customer) => {

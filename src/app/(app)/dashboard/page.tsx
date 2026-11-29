@@ -6,8 +6,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ChannelBadge } from "@/components/ChannelBadge";
-import { ORDERS_EVENT } from "@/components/NotificationBell";
 import { api, fmtDate, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -52,12 +52,11 @@ const MP_STEPS: { key: string; title: string; href: string; icon: LucideIcon }[]
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const [d, setD] = useState<Data | null>(null);
   const [hideSetup, setHideSetup] = useState(true);
-
-  const load = useCallback(() => { api<Data>("/dashboard?days=1").then(setD); }, []);
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { window.addEventListener(ORDERS_EVENT, load); return () => window.removeEventListener(ORDERS_EVENT, load); }, [load]);
+  const { data: d = null } = useQuery({
+    queryKey: ["dashboard", 1],
+    queryFn: () => api<Data>("/dashboard?days=1"),
+  });
   useEffect(() => { try { setHideSetup(localStorage.getItem("formku_skip_tutorial") === "1"); } catch { setHideSetup(false); } }, []);
 
   const s = d?.summary, p = d?.previous;

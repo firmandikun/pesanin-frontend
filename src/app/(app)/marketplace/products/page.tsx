@@ -1,4 +1,5 @@
 "use client";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
   AlertTriangle, Calculator, Check, CheckCircle2, ChevronDown, ChevronUp,
@@ -158,6 +159,7 @@ function MoreMenu({ items }: { items: [string, (() => void) | string | null][] }
 const COLS = "grid grid-cols-[minmax(0,2.7fr)_minmax(0,1.05fr)_minmax(0,0.75fr)_minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,0.8fr)] gap-4 items-start";
 
 function Products() {
+  const qc = useQueryClient();
   const sp = useSearchParams();
   const [statusTab, setStatusTab] = useState("");
   const [filters, setFilters] = useState({
@@ -169,8 +171,6 @@ function Products() {
   const [draftSearch, setDraftSearch] = useState("");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
-  const [d, setD] = useState<Data | null>(null);
-  const [shops, setShops] = useState<{ id: number; shop_name: string; status?: string }[]>([]);
   // ?bulk=1 (dashboard banner, weekly HPP reminder) opens the bulk HPP dialog straight away.
   const [bulk, setBulk] = useState(() => sp.get("bulk") === "1");
   const [syncing, setSyncing] = useState(false);
@@ -190,23 +190,33 @@ function Products() {
   const skuParams = useSearchParams();
   useEffect(() => { if (skuParams.get("buat_sku")) setSkuKeys([]); }, [skuParams]);
 
-  const load = useCallback(() => {
-    const qs = new URLSearchParams({
-      ...(filters.shop_id ? { shop_id: filters.shop_id } : {}),
-      ...(statusTab ? { status: statusTab } : {}),
-      ...(filters.cost ? { cost: filters.cost } : {}),
-      ...(filters.stock ? { stock: filters.stock } : {}),
-      ...(filters.search ? { search: filters.search } : {}),
-      page: String(page),
-      per_page: String(perPage),
-    });
-    api<Data>(`/marketplace/listings?${qs}`).then(setD);
-  }, [filters, statusTab, page, perPage]);
+  const qs = new URLSearchParams({
+    ...(filters.shop_id ? { shop_id: filters.shop_id } : {}),
+    ...(statusTab ? { status: statusTab } : {}),
+    ...(filters.cost ? { cost: filters.cost } : {}),
+    ...(filters.stock ? { stock: filters.stock } : {}),
+    ...(filters.search ? { search: filters.search } : {}),
+    page: String(page),
+    per_page: String(perPage),
+  }).toString();
 
-  useEffect(() => { const t = setTimeout(load, 150); return () => clearTimeout(t); }, [load]);
-  useEffect(() => {
-    api("/marketplace/shops").then((x) => setShops((x.shops ?? []).filter((s: any) => s.status !== "disconnected"))).catch(() => setShops([]));
-  }, []);
+  const { data: d = null } = useQuery({
+    queryKey: ["marketplace-products", qs],
+    queryFn: () => api<Data>(`/marketplace/listings?${qs}`),
+    placeholderData: keepPreviousData,
+  });
+  const setD = (fn: (cur: Data | null) => Data | null) =>
+    qc.setQueryData(["marketplace-products", qs], (cur: Data | undefined) => fn(cur ?? null) ?? undefined);
+
+  const { data: shops = [] } = useQuery({
+    queryKey: ["marketplace-shops"],
+    queryFn: () => api<{ shops?: { id: number; shop_name: string; status?: string }[] }>("/marketplace/shops")
+      .then((x) => (x.shops ?? []).filter((s) => s.status !== "disconnected"))
+      .catch(() => []),
+    staleTime: 5 * 60_000,
+  });
+
+  const load = useCallback(() => { qc.invalidateQueries({ queryKey: ["marketplace-products"] }); }, [qc]);
 
   const patch = (id: number, p: Partial<Listing>) =>
     setD((cur) => cur && { ...cur, listings: { ...cur.listings, data: cur.listings.data.map((x) => (x.id === id ? { ...x, ...p } : x)) } });

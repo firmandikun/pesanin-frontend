@@ -1,4 +1,5 @@
 "use client";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDownRight, Megaphone, Receipt, Store, TrendingUp, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -43,19 +44,24 @@ function DailyChart({ rows }: { rows: Data["daily"] }) {
 }
 
 function Profit() {
+  const qc = useQueryClient();
   const sp = useSearchParams();
   const [range, setRange] = useState(todayRange());
   const [channel, setChannel] = useState(sp.get("channel") ?? "");
   const [shopId, setShopId] = useState(sp.get("shop_id") ?? "");
-  const [shops, setShops] = useState<{ id: number; shop_name: string }[]>([]);
-  const [d, setD] = useState<Data | null>(null);
-  const [tick, setTick] = useState(0);
-  const reload = useCallback(() => setTick((t) => t + 1), []);
-  useEffect(() => { api("/marketplace/shops").then((x) => setShops(x.shops)).catch(() => {}); }, []);
-  useEffect(() => {
-    setD(null);
-    api<Data>(`/reports/profit?${new URLSearchParams({ ...range, ...(channel ? { channel } : {}), ...(shopId ? { shop_id: shopId } : {}) })}`).then(setD);
-  }, [range, channel, shopId, tick]);
+  const { data: shopsRes } = useQuery({
+    queryKey: ["marketplace-shops"],
+    queryFn: () => api<{ shops: { id: number; shop_name: string }[] }>("/marketplace/shops").catch(() => ({ shops: [] })),
+    staleTime: 5 * 60_000,
+  });
+  const shops = shopsRes?.shops ?? [];
+  const qStr = new URLSearchParams({ ...range, ...(channel ? { channel } : {}), ...(shopId ? { shop_id: shopId } : {}) }).toString();
+  const { data: d = null } = useQuery({
+    queryKey: ["reports", "profit", qStr],
+    queryFn: () => api<Data>(`/reports/profit?${qStr}`),
+    placeholderData: keepPreviousData,
+  });
+  const reload = useCallback(() => { qc.invalidateQueries({ queryKey: ["reports", "profit"] }); }, [qc]);
   useBackfillReload(d?.backfilling, reload);
 
   const s = d?.summary;

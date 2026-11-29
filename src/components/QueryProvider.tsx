@@ -27,6 +27,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
     const onOrders = () => {
       client.invalidateQueries({ queryKey: ["orders"] });
       client.invalidateQueries({ queryKey: ["marketplace-orders"] });
+      client.invalidateQueries({ queryKey: ["dashboard"] });
+      client.invalidateQueries({ queryKey: ["reports"] });
+      client.invalidateQueries({ queryKey: ["customers"] });
+      client.invalidateQueries({ queryKey: ["products"] });
     };
     const onChat = () => {
       client.invalidateQueries({ queryKey: ["chat"] });

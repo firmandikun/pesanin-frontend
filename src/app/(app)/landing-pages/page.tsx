@@ -1,4 +1,5 @@
 "use client";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive, Check, ChevronDown, Copy, Download, FileText, Globe, Loader2, Monitor, MoreVertical, Plus, PlusCircle, Search, Settings, Smartphone, Sparkles, Trash2, X,
 } from "lucide-react";
@@ -29,9 +30,11 @@ function StatTile({ label, value, icon: Icon, tint }: { label: string; value: nu
 }
 
 export default function LandingPages() {
+  const qc = useQueryClient();
   const router = useRouter();
-  const [data, setData] = useState<{ pages: Paginated<LandingPage>; stats: any; labels: string[]; templates: Record<string, string>; gemini_connected?: boolean } | null>(null);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => { const t = setTimeout(() => setDebouncedSearch(search), 250); return () => clearTimeout(t); }, [search]);
   const [status, setStatus] = useState("");
   const [label, setLabel] = useState("");
   const [page, setPage] = useState(1);
@@ -42,10 +45,13 @@ export default function LandingPages() {
   const [host, setHost] = useState("");
   useEffect(() => setHost(location.host), []);
 
-  const load = useCallback(() => {
-    api(`/landing-pages?${new URLSearchParams({ search, status, label, page: String(page), per_page: String(perPage) })}`).then(setData);
-  }, [search, status, label, page, perPage]);
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
+  const qStr = new URLSearchParams({ search: debouncedSearch, status, label, page: String(page), per_page: String(perPage) }).toString();
+  const { data = null } = useQuery({
+    queryKey: ["landing-pages", qStr],
+    queryFn: () => api<{ pages: Paginated<LandingPage>; stats: any; labels: string[]; templates: Record<string, string>; gemini_connected?: boolean }>(`/landing-pages?${qStr}`),
+    placeholderData: keepPreviousData,
+  });
+  const load = useCallback(() => { qc.invalidateQueries({ queryKey: ["landing-pages"] }); }, [qc]);
 
   async function update(p: LandingPage, json: Record<string, unknown>) { setMenu(null); await api(`/landing-pages/${p.id}`, { method: "PUT", json }); load(); }
   async function remove(p: LandingPage) { setMenu(null); if (await askConfirm(`Hapus halaman "${p.title}"?`)) { await api(`/landing-pages/${p.id}`, { method: "DELETE" }); load(); } }

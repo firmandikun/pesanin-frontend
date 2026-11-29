@@ -1,5 +1,6 @@
 
 "use client";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Boxes, ChevronRight, Copy, ExternalLink, MonitorDown, Package, Pencil, Plus, Search, ShoppingBag, Trash2, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,22 +12,26 @@ import { Select } from "@/components/Select";
 import { askConfirm } from "@/components/Dialogs";
 
 export default function Products() {
+  const qc = useQueryClient();
   const router = useRouter();
   const { user } = useAuth();
   const dropshipEnabled = !user?.sidebar || user.sidebar.some((m) => m.key === "dropship" && m.visible !== false);
   const [type, setType] = useState<"physical" | "digital">("physical");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => { const t = setTimeout(() => setDebouncedSearch(search), 250); return () => clearTimeout(t); }, [search]);
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
-  const [data, setData] = useState<{ products: Paginated<Product>; summary: any } | null>(null);
   const [chooser, setChooser] = useState(false);
 
-  const load = useCallback(() => {
-    const q = new URLSearchParams({ type, search, status, page: String(page), per_page: String(perPage) });
-    api(`/products?${q}`).then(setData);
-  }, [type, search, status, page, perPage]);
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
+  const qStr = new URLSearchParams({ type, search: debouncedSearch, status, page: String(page), per_page: String(perPage) }).toString();
+  const { data = null } = useQuery({
+    queryKey: ["products", "list", qStr],
+    queryFn: () => api<{ products: Paginated<Product>; summary: any }>(`/products?${qStr}`),
+    placeholderData: keepPreviousData,
+  });
+  const load = useCallback(() => { qc.invalidateQueries({ queryKey: ["products"] }); }, [qc]);
 
   async function duplicate(p: Product) {
     await api(`/products/${p.id}/duplicate`, { method: "POST" });
