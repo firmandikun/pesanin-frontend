@@ -79,7 +79,7 @@ export function StoreShell({ ctx, children, query = "", onSearch, cart, onChecko
 
   return (
     <StoreStyleCtx.Provider value={ctx.style}>
-    <div data-store={ctx.style} style={{ ...themeVars(t), background: "var(--s-bg)", color: "var(--s-text)", fontFamily: "var(--s-font)" }} className="flex min-h-screen flex-col text-[15px]">
+    <div data-store={ctx.style} style={{ ...themeVars(t), background: "var(--s-bg)", color: "var(--s-text)", fontFamily: "var(--s-font)" }} className="flex min-h-screen flex-col overflow-x-clip text-[15px]">
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" href={fontsHref(t)} />
       <style>{CSS}</style>
@@ -152,9 +152,9 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
 
   if (style === "bold") return (
     <header className="sticky top-0 z-30" style={{ background: "var(--s-text)", color: "#fff" }}>
-      <div className="mx-auto flex max-w-[1760px] items-center gap-3 px-4 sm:px-6 lg:px-[4vw] py-3 sm:gap-5">
-        <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">{logo("h-10 w-10", true)}<span className="s-h hidden max-w-[220px] truncate text-lg sm:block">{store.name}</span></Link>
-        <form onSubmit={submit} className="flex h-10 min-w-0 flex-1 items-center border-2 border-white/80 bg-white/5">
+      <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-3 gap-y-2.5 px-4 sm:flex-nowrap sm:px-6 lg:px-[4vw] py-3 sm:gap-5">
+        <Link href={href()} className="mr-auto flex min-w-0 items-center gap-2.5 sm:mr-0 sm:shrink-0">{logo("h-10 w-10", true)}<span className="s-h max-w-[220px] truncate text-lg">{store.name}</span></Link>
+        <form onSubmit={submit} className="flex h-10 min-w-0 flex-1 items-center border-2 border-white/80 bg-white/5 order-last basis-full sm:order-none sm:basis-0">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="CARI PRODUK" className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-bold uppercase tracking-wider text-white outline-none placeholder:text-white/50" />
           <button type="submit" className="flex h-full items-center px-4" style={{ background: "var(--s-accent)", color: "var(--s-on-accent)" }} aria-label="Cari"><Search size={17} /></button>
         </form>
@@ -167,9 +167,9 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
   if (style === "modern") return (
     <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6 lg:px-[4vw]">
       <div className="s-card mx-auto max-w-[1760px] rounded-[22px] shadow-[0_10px_30px_-18px_rgba(0,0,0,.35)]">
-        <div className="flex items-center gap-3 px-4 py-2.5 sm:gap-5">
-          <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">{logo()}<span className="s-h hidden max-w-[200px] truncate text-[17px] font-bold sm:block">{store.name}</span></Link>
-          <form onSubmit={submit} className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full px-4" style={{ background: "color-mix(in srgb, var(--s-primary) 7%, var(--s-bg))" }}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-2.5 sm:flex-nowrap sm:gap-5">
+          <Link href={href()} className="mr-auto flex min-w-0 items-center gap-2.5 sm:mr-0 sm:shrink-0">{logo()}<span className="s-h max-w-[200px] truncate text-[17px] font-bold">{store.name}</span></Link>
+          <form onSubmit={submit} className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full px-4 order-last basis-full sm:order-none sm:basis-0" style={{ background: "color-mix(in srgb, var(--s-primary) 7%, var(--s-bg))" }}>
             <Search size={17} className="s-muted shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mau cari apa hari ini?" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
           </form>
@@ -182,15 +182,15 @@ function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx;
 
   return (
     <header className="s-card s-line sticky top-0 z-30 border-b">
-      <div className="mx-auto flex max-w-[1760px] items-center gap-3 px-4 sm:px-6 lg:px-[4vw] py-3 sm:gap-5">
-        <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">
+      <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-3 gap-y-2.5 px-4 sm:flex-nowrap sm:px-6 lg:px-[4vw] py-3 sm:gap-5">
+        <Link href={href()} className="mr-auto flex min-w-0 items-center gap-2.5 sm:mr-0 sm:shrink-0">
           {logo()}
-          <span className="hidden min-w-0 sm:block">
+          <span className="min-w-0">
             <span className="s-h block max-w-[220px] truncate text-[17px] font-bold leading-tight">{store.name}</span>
             {store.settings.tagline && <span className="s-muted block max-w-[220px] truncate text-xs">{store.settings.tagline}</span>}
           </span>
         </Link>
-        <form onSubmit={submit} className="s-line flex h-10 min-w-0 flex-1 items-center overflow-hidden rounded-lg border-2" style={{ borderColor: "var(--s-primary)" }}>
+        <form onSubmit={submit} className="s-line flex h-10 min-w-0 flex-1 items-center overflow-hidden rounded-lg border-2 order-last basis-full sm:order-none sm:basis-0" style={{ borderColor: "var(--s-primary)" }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Cari di ${store.name}`} className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none" />
           <button type="submit" className="flex h-full items-center px-4" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }} aria-label="Cari"><Search size={17} /></button>
         </form>
@@ -335,12 +335,12 @@ function Block({ s, ctx }: { s: StoreSection; ctx: StoreCtx }) {
     case "vouchers": return <Vouchers s={s} ctx={ctx} />;
     case "usp": return (
       <section className={wrap}>
-        <div className={`s-card s-r grid grid-cols-2 overflow-hidden ${cardClass} ${(s.items?.length ?? 0) >= 4 ? "lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+        <div className={`s-card s-r grid grid-cols-1 overflow-hidden min-[400px]:grid-cols-2 ${cardClass} ${(s.items?.length ?? 0) >= 4 ? "lg:grid-cols-4" : "sm:grid-cols-3"}`}>
           {(s.items ?? []).map((i, k) => {
             const Icon = ICONS[(i.icon ?? "star") as keyof typeof ICONS] ?? Star;
             return (
-              <div key={k} className="flex items-center gap-3 p-3.5 sm:p-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "color-mix(in srgb, var(--s-primary) 12%, transparent)", color: "var(--s-primary)" }}><Icon size={19} /></span>
+              <div key={k} className="flex items-center gap-3 px-3.5 py-2.5 min-[400px]:py-3.5 sm:p-4">
+                <span className="flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-full" style={{ background: "color-mix(in srgb, var(--s-primary) 12%, transparent)", color: "var(--s-primary)" }}><Icon size={19} /></span>
                 <div className="min-w-0"><p className="text-sm font-bold leading-tight">{i.title}</p><p className="s-muted mt-0.5 text-xs leading-tight">{i.text}</p></div>
               </div>
             );
@@ -460,11 +460,11 @@ function Slider({ s, ctx }: { s: StoreSection; ctx: StoreCtx }) {
         <div className="flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${(i % slides.length) * 100}%)` }}>
           {slides.map((b, k) => (
             <a key={k} href={b.link || (ctx.preview ? undefined : "#produk")} className="block w-full shrink-0">
-              <div className="relative flex aspect-[2/1] w-full items-center overflow-hidden sm:aspect-[3.2/1]" style={{ background: b.image ? `linear-gradient(90deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.28) 50%, rgba(0,0,0,0) 80%), center 30%/cover url(${b.image}), ${gradient(b.bg, b.bg2)}` : gradient(b.bg, b.bg2) }}>
+              <div className="relative flex aspect-[16/10] w-full items-center overflow-hidden min-[480px]:aspect-[2/1] sm:aspect-[3.2/1]" style={{ background: b.image ? `linear-gradient(90deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.28) 50%, rgba(0,0,0,0) 80%), center 30%/cover url(${b.image}), ${gradient(b.bg, b.bg2)}` : gradient(b.bg, b.bg2) }}>
                 {!b.image && <><div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10" /><div className="absolute -bottom-24 right-24 h-56 w-56 rounded-full bg-white/10" /></>}
                 {(b.title || b.subtitle) && (
-                  <div className="relative max-w-[78%] px-6 text-white sm:max-w-[60%] sm:px-12" style={{ textShadow: b.image ? "0 1px 12px rgba(0,0,0,.45)" : undefined }}>
-                    <p className="s-h text-xl font-extrabold leading-tight sm:text-4xl">{b.title}</p>
+                  <div className="relative max-w-[85%] px-5 text-white sm:max-w-[60%] sm:px-12" style={{ textShadow: b.image ? "0 1px 12px rgba(0,0,0,.45)" : undefined }}>
+                    <p className="s-h text-lg font-extrabold leading-tight min-[400px]:text-xl sm:text-4xl">{b.title}</p>
                     {b.subtitle && <p className="mt-1.5 text-xs opacity-90 sm:mt-3 sm:text-base">{b.subtitle}</p>}
                     {b.button && <span className="mt-3 inline-block rounded-full bg-white px-4 py-1.5 text-xs font-bold sm:mt-5 sm:px-6 sm:py-2.5 sm:text-sm" style={{ color: b.image ? "#111" : b.bg || "var(--s-primary)" }}>{b.button}</span>}
                   </div>
@@ -737,8 +737,8 @@ export function ProductCard({ p, ctx, flash }: { p: StoreProduct; ctx: StoreCtx;
           </div>
         ) : (p.sold > 0 || ctx.data.origin) && (
           <p className="s-muted mt-1 flex items-center justify-between gap-1 text-[11px]">
-            <span>{p.sold > 0 ? `${sold(p.sold)} terjual` : ""}</span>
-            {ctx.data.origin && <span className="truncate">{titleCase(ctx.data.origin.replace(/^(KAB\.?|KOTA)\s+/i, ""))}</span>}
+            <span className="shrink-0 whitespace-nowrap">{p.sold > 0 ? `${sold(p.sold)} terjual` : ""}</span>
+            {ctx.data.origin && <span className="hidden truncate min-[380px]:inline">{titleCase(ctx.data.origin.replace(/^(KAB\.?|KOTA)\s+/i, ""))}</span>}
           </p>
         )}
       </div>
@@ -894,8 +894,8 @@ export function ProductPage({ data, preview, productSlug, onCheckout }: { data: 
           {p.category && <><ChevronRight size={12} /><Link href={ctx.href(`?kategori=${encodeURIComponent(p.category)}`)} className="hover:underline">{p.category}</Link></>}
           <ChevronRight size={12} /><span className="truncate">{p.name}</span>
         </p>
-        <div className={`s-card s-r grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,440px)_1fr] ${ctx.cardClass}`}>
-          <div>
+        <div className={`s-card s-r grid grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] ${ctx.cardClass}`}>
+          <div className="min-w-0">
             <div className="s-rs relative aspect-square overflow-hidden bg-black/[.04]">
               {images.length ? <img src={images[img % images.length]} alt={p.name} className="h-full w-full object-cover" /> : <ShoppingBag className="absolute inset-0 m-auto opacity-15" size={56} />}
               {images.length > 1 && <>
@@ -928,7 +928,7 @@ export function ProductPage({ data, preview, productSlug, onCheckout }: { data: 
               </div>
             )}
 
-            <dl className="mt-5 grid grid-cols-[96px_1fr] gap-y-4 text-sm">
+            <dl className="mt-5 grid grid-cols-[76px_minmax(0,1fr)] gap-x-2 gap-y-4 text-sm sm:grid-cols-[96px_minmax(0,1fr)]">
               <dt className="s-muted">Pengiriman</dt>
               <dd className="flex items-start gap-2"><Truck size={16} className="mt-0.5 shrink-0" style={{ color: "var(--s-primary)" }} /><span>{data.origin ? <>Dikirim dari <b>{titleCase(data.origin)}</b></> : "Ongkir dihitung saat checkout"}</span></dd>
               <dt className="s-muted">Pembayaran</dt>
