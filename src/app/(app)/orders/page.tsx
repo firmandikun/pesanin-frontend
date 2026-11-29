@@ -288,7 +288,7 @@ function Orders() {
                   <td className="td">{o.courier ? <>{o.courier}{o.courier_service ? `-${o.courier_service}` : ""}<div className="text-xs text-slate-500">{o.tracking_number ?? (awaitingResi(o) ? <span className="font-semibold text-amber-600">Menunggu resi KiriminAja</span> : "belum ada resi")}</div>{!o.tracking_number && o.auto_ship_error && <div className="max-w-[200px] truncate text-[11px] text-rose-600" title={o.auto_ship_error}>Resi otomatis gagal: {o.auto_ship_error}</div>}</> : o.product?.type === "digital" ? <span className={`text-xs ${o.digital_sent_at ? "text-emerald-700" : "text-slate-400"}`}>{o.digital_sent_at ? "Produk terkirim" : "Digital"}</span> : "-"}</td>
                   <td className="td"><div className="font-medium">{o.customer_name || "-"}</div><div className="text-xs text-slate-500">{o.phone}</div></td>
                   <td className="td">{o.city ? <>{o.city}<div className="text-xs text-slate-500">{o.district}</div></> : "-"}</td>
-                  <td className="td">{o.channel === "shopee" && o.items?.length
+                  <td className="td">{o.items?.length
                     ? o.items.map((i, k) => <div key={k} className="max-w-[240px] truncate">{i.name}{i.variant ? ` (${i.variant})` : ""} × {i.qty}</div>)
                     : <>{o.product?.name}{o.variant ? ` (${o.variant})` : ""} × {o.quantity}</>}</td>
                   <td className="td font-medium">{rupiah(o.total)}</td>

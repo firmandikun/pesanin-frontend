@@ -10,6 +10,7 @@ import { LandingPage } from "@/lib/landing";
 import { Pagination } from "@/components/ui";
 import { Select } from "@/components/Select";
 import { askConfirm, askText } from "@/components/Dialogs";
+import { BuilderTabs } from "@/components/company/BuilderTabs";
 
 const STATUS_DOT: Record<string, string> = { published: "bg-emerald-500", draft: "bg-slate-400", archived: "bg-amber-500" };
 
@@ -56,6 +57,7 @@ export default function LandingPages() {
 
   return (
     <div className="space-y-5">
+      <BuilderTabs active="landing" />
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-[34px] font-bold text-slate-800">Page List</h1>
