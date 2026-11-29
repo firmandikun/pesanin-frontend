@@ -2,8 +2,8 @@
 import { ChevronDown, ExternalLink, Info, Loader2, PackageSearch, Percent, RotateCcw, Truck, Undo2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, rupiah } from "@/lib/api";
 
 type Item = { order_id: number | null; order_sn: string | null; shop: string | null; date: string | null; amount: number; detail: string };

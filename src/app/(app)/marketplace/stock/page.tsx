@@ -1,10 +1,10 @@
 "use client";
 import { AlertTriangle, Boxes, Wallet, Check, History, Link2, Loader2, Package, Pencil, Plus, RefreshCcw, Sparkles, Trash2, Unlink, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { askConfirm, showAlert } from "@/components/Dialogs";
-import { Dialog, Pager, PageHead, Panel, SearchBox } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
+import { Dialog, Pager, PageHead, Panel, SearchBox } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, Paginated, rupiah } from "@/lib/api";
 
 type Linked = { id: number; marketplace_shop_id: number; item_id: number; model_id: number; name: string; model_name: string | null; sku: string | null; stock: number; stock_push_error: string | null; image: string | null; status: string;

@@ -1,9 +1,9 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect } from "react";
-import { mergePixels, PixelScripts } from "@/components/PixelScripts";
-import { ProductPage } from "@/components/store/Storefront";
-import { useStoreData } from "@/components/store/useStoreData";
+import { mergePixels, PixelScripts } from "@/components/templates/PixelScripts";
+import { ProductPage } from "@/components/organisms/features/store/Storefront";
+import { useStoreData } from "@/components/organisms/features/store/useStoreData";
 import { captureAttribution } from "@/lib/attribution";
 
 function Product({ slug, product }: { slug: string; product: string }) {

@@ -1,9 +1,9 @@
 "use client";
 import { CalendarClock } from "lucide-react";
 import { useState } from "react";
-import { Dialog, DialogActions, EmptyState, FieldLabel, OutlineBtn, PageHead, Pager, Panel, SearchBox, Toggle, useResource } from "@/components/kit";
-import { DAYS } from "@/components/kit/rotator";
-import { Select } from "@/components/Select";
+import { Dialog, DialogActions, EmptyState, FieldLabel, OutlineBtn, PageHead, Pager, Panel, SearchBox, Toggle, useResource } from "@/components/organisms/features/kit";
+import { DAYS } from "@/components/organisms/features/kit/rotator";
+import { Select } from "@/components/atoms/Select";
 
 type Shift = { on: boolean; start: string; end: string };
 type Staff = { id: number; name: string; schedule?: Record<string, Shift> | null };

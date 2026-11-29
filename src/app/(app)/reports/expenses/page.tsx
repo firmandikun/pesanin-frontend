@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ExpensesView } from "@/components/finance/ExpensesView";
-import { PageHead } from "@/components/kit";
+import { ExpensesView } from "@/components/organisms/features/finance/ExpensesView";
+import { PageHead } from "@/components/organisms/features/kit";
 import { api } from "@/lib/api";
 
 /** Pengeluaran across the whole business: per-shop costs and general costs (gaji, sewa, packing). */

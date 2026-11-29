@@ -2,7 +2,7 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Panel, Toggle, useResource } from "@/components/kit";
+import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Panel, Toggle, useResource } from "@/components/organisms/features/kit";
 
 type Px = { id: number; platform: string; pixel_id: string; name?: string; all_pages: boolean; server_side: boolean; has_capi_token: boolean; capi_test_code?: string | null; capi_last_at?: string | null; capi_last_error?: string | null };
 const TABS: [string, string, React.ReactNode][] = [

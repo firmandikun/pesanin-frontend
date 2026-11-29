@@ -3,7 +3,7 @@
 import { ArrowRight, Clock } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { SitePage } from "@/components/marketing/SiteChrome";
+import { SitePage } from "@/components/organisms/features/marketing/SiteChrome";
 import { fmtPostDate, POSTS } from "@/lib/blog";
 import { publicApi } from "@/lib/content";
 

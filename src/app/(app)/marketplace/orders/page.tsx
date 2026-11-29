@@ -1,19 +1,19 @@
 "use client";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownUp, CheckCircle2, FileText, Info, Loader2, MessageSquare, PackageCheck, PackageSearch, PackageX, Printer, RefreshCcw, Search, StickyNote, Store, Truck, XCircle } from "lucide-react";
-import { CancelStockDialog, ReturnDialog, SellerNote } from "@/components/marketplace/AfterSales";
-import { askConfirm } from "@/components/Dialogs";
-import { TrackingModal } from "@/components/TrackingModal";
-import { ShipModal } from "@/components/marketplace/ShipModal";
+import { CancelStockDialog, ReturnDialog, SellerNote } from "@/components/organisms/features/marketplace/AfterSales";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { TrackingModal } from "@/components/organisms/TrackingModal";
+import { ShipModal } from "@/components/organisms/features/marketplace/ShipModal";
 import { openShopeeAwb, openShopeeAwbMerged, type AwbResult } from "@/lib/awb";
-import { PrintJobPanel, rememberedPrintJob, rememberPrintJob, startPrintJob } from "@/components/marketplace/PrintJobPanel";
+import { PrintJobPanel, rememberedPrintJob, rememberPrintJob, startPrintJob } from "@/components/organisms/features/marketplace/PrintJobPanel";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { Dialog, Pager, PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
-import { needsShipping } from "@/components/ShipActions";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { Dialog, Pager, PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
+import { needsShipping } from "@/components/organisms/ShipActions";
 import { cleanCourier } from "@/lib/courier";
 import { api, ApiError, Order, Paginated, rupiah } from "@/lib/api";
 
@@ -208,6 +208,7 @@ export default function ShopeeOrders() {
     queryKey: ["marketplace-orders", "list", listParams],
     queryFn: () => api<ListRes>(`/orders?${listParams}`),
     placeholderData: keepPreviousData,
+    refetchInterval: 15_000,
   });
   const data = listRes?.orders ?? null;
   const bookings = listRes?.bookings?.data ?? [];
@@ -236,6 +237,7 @@ export default function ShopeeOrders() {
     queryFn: async () => Object.fromEntries(await Promise.all(SUB.map(([k]) => api<ListRes>(`/orders?${base({ shopee_state: k, ...(kind ? { kind } : {}), per_page: "1" })}`)
       .then((d) => [k, d.stats.total_orders + (d.bookings?.total ?? 0)] as const)))),
     enabled: tab === "perlu_kirim",
+    refetchInterval: 15_000,
   });
 
   const { data: stockCounts = { seller: 0, kilat: 0 } } = useQuery({
@@ -245,12 +247,14 @@ export default function ShopeeOrders() {
       return { seller, kilat };
     },
     enabled: tab === "shipping",
+    refetchInterval: 15_000,
   });
 
   const { data: counts = {} } = useQuery({
     queryKey: ["marketplace-orders", "tab-counts", baseKey],
     queryFn: async () => Object.fromEntries(await Promise.all(TABS.filter((t) => t.count).map((t) => api<ListRes>(`/orders?${base({ shopee_state: t.key, per_page: "1" })}`)
       .then((d) => [t.key, d.stats.total_orders + (d.bookings?.total ?? 0)] as const)))),
+    refetchInterval: 15_000,
   });
 
   const splitState = tab === "perlu_kirim" ? "perlu_kirim" : state;
@@ -258,6 +262,7 @@ export default function ShopeeOrders() {
     queryKey: ["marketplace-orders", "split", baseKey, splitState],
     queryFn: () => api<ListRes>(`/orders?${base({ ...(splitState ? { shopee_state: splitState } : {}), per_page: "1" })}`)
       .then((d) => ({ order: d.stats.total_orders, kilat: d.bookings?.total ?? 0 })),
+    refetchInterval: 15_000,
   });
 
   const load = useCallback((silent = false) => {

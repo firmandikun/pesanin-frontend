@@ -3,8 +3,8 @@ import { BadgePercent, Copy, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { rupiah } from "@/lib/api";
-import { Dialog, EmptyState, PageHead, Pager, Panel, PrimaryBtn, SearchBox, Toggle, useResource } from "@/components/kit";
-import { askConfirm } from "@/components/Dialogs";
+import { Dialog, EmptyState, PageHead, Pager, Panel, PrimaryBtn, SearchBox, Toggle, useResource } from "@/components/organisms/features/kit";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 const KINDS: [string, string, string, string][] = [
   ["product", "Jumlah potongan produk (Diskon produk)", "Diskon produk atau koleksi produk tertentu.", "📦"],

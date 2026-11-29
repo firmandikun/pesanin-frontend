@@ -2,10 +2,10 @@
 import { AlertTriangle, ArrowUpRight, Building2, Check, Clock, Crown, Eye, Megaphone, Minus, Receipt, Star, Store } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckoutDialog, InvoiceDialog, PayDialog } from "@/components/billing/Dialogs";
-import { Billing, FEATURE_LABEL, fmtDay, Invoice, INVOICE_STATUS, LIMIT_LABEL, METHOD, otherTrack, PlanInfo, Track, TRACK_SHORT, yearlyOf } from "@/components/billing/types";
-import { WaLink } from "@/components/marketing/Contact";
-import { EmptyState, PageHead, Panel, Toggle } from "@/components/kit";
+import { CheckoutDialog, InvoiceDialog, PayDialog } from "@/components/organisms/features/billing/Dialogs";
+import { Billing, FEATURE_LABEL, fmtDay, Invoice, INVOICE_STATUS, LIMIT_LABEL, METHOD, otherTrack, PlanInfo, Track, TRACK_SHORT, yearlyOf } from "@/components/organisms/features/billing/types";
+import { WaLink } from "@/components/organisms/features/marketing/Contact";
+import { EmptyState, PageHead, Panel, Toggle } from "@/components/organisms/features/kit";
 import { api, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 

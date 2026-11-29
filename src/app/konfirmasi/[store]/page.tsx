@@ -1,9 +1,9 @@
 "use client";
 import { CheckCircle2, Upload } from "lucide-react";
-import { DatePicker } from "@/components/DatePicker";
+import { DatePicker } from "@/components/molecules/DatePicker";
 import { use, useEffect, useState } from "react";
 import { API_URL } from "@/lib/api";
-import { BankLogo } from "@/components/product-editor/Step2Panels";
+import { BankLogo } from "@/components/organisms/features/product-editor/Step2Panels";
 
 export default function ConfirmPage({ params }: { params: Promise<{ store: string }> }) {
   const { store } = use(params);

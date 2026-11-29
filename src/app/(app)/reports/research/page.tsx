@@ -2,7 +2,7 @@
 import { ArrowDownRight, ArrowUpRight, Info, Minus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PageHead, Panel } from "@/components/kit";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { api, rupiah } from "@/lib/api";
 
 type Row = {

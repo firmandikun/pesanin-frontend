@@ -2,7 +2,7 @@
 import { MessageCircle } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { Loader } from "@/components/kit/Loader";
+import { Loader } from "@/components/organisms/features/kit/Loader";
 
 type R = { available: boolean; url: string | null; delay: number; texts: { redirect: string; unavailable: string; button: string }; loading: { color: string; type: string } };
 

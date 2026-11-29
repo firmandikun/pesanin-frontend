@@ -2,8 +2,8 @@
 import { ArrowUp, ChartLine, FileText, Globe, Search, UsersRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import { AreaChart, CardTitle, EmptyState, Panel, RangeButton, useRange } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { AreaChart, CardTitle, EmptyState, Panel, RangeButton, useRange } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 
 const dur = (s: number) => [Math.floor(s / 3600), Math.floor((s % 3600) / 60), Math.floor(s % 60)].map((n) => String(n).padStart(2, "0")).join(":");
 const Growth = ({ v }: { v: number }) => <span className="ml-2 inline-flex items-center gap-0.5 rounded-full bg-[#3d7cf0] px-2 py-0.5 text-[11px] font-semibold text-white"><ArrowUp size={10} />{v >= 0 ? "+" : ""}{v}%</span>;

@@ -2,23 +2,23 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, BadgeCheck, Ban, BarChart3, CheckCircle2, Headset, CircleDollarSign, Download, Info, Loader2, Mail, MessageCircle, MonitorDown, Package, PackageSearch, Plus, Printer, Receipt, Search, ShoppingBag, Trash2, Truck } from "lucide-react";
 import Link from "next/link";
-import { ChannelBadge, ShopeeMark } from "@/components/ChannelBadge";
+import { ChannelBadge, ShopeeMark } from "@/components/atoms/ChannelBadge";
 import { TRAFFIC, trafficOf } from "@/lib/traffic";
-import { ShippingStatus } from "@/components/ShippingStatus";
-import { actionCell, RowAction } from "@/components/RowAction";
-import { TrackingModal } from "@/components/TrackingModal";
-import { DateRangePicker, todayRange } from "@/components/DatePicker";
+import { ShippingStatus } from "@/components/molecules/ShippingStatus";
+import { actionCell, RowAction } from "@/components/atoms/RowAction";
+import { TrackingModal } from "@/components/organisms/TrackingModal";
+import { DateRangePicker, todayRange } from "@/components/molecules/DatePicker";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   api, ApiError, type CodRisk, download, fmtDate, isoDate, Order, Paginated, PAY_STATUS_COLOR, PAY_STATUS_LABEL,
   PAYMENT_LABEL, Product, rupiah, SHIPPING_LABEL, STATUS_COLOR, STATUS_LABEL,
 } from "@/lib/api";
-import { CheckoutExtras, CheckoutForm, Store } from "@/components/CheckoutForm";
-import { FollowupQueue } from "@/components/FollowupQueue";
-import { Empty, Field, Modal, Pagination, StatCard, Tabs } from "@/components/ui";
-import { Select } from "@/components/Select";
-import { askConfirm, askText, showAlert } from "@/components/Dialogs";
+import { CheckoutExtras, CheckoutForm, Store } from "@/components/organisms/CheckoutForm";
+import { FollowupQueue } from "@/components/organisms/FollowupQueue";
+import { Empty, Field, Modal, Pagination, StatCard, Tabs } from "@/components/atoms/ui";
+import { Select } from "@/components/atoms/Select";
+import { askConfirm, askText, showAlert } from "@/components/molecules/Dialogs";
 
 /** Web-checkout labels can be printed while the parcel still waits for pickup. */
 const canPrintWeb = (o: Order) => !!o.courier && o.shipping_status === "not_shipped" && !["cancelled", "refunded"].includes(o.status) && !o.is_abandoned && !o.is_dropship && !o.locked;

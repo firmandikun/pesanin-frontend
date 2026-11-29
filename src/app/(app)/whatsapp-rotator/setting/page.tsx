@@ -2,10 +2,10 @@
 import { Check, Clock, Monitor, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { CardTitle, FieldLabel, PageHead, Panel } from "@/components/kit";
-import { DEFAULT_ROTATOR } from "@/components/kit/rotator";
-import { Loader } from "@/components/kit/Loader";
-import { Select } from "@/components/Select";
+import { CardTitle, FieldLabel, PageHead, Panel } from "@/components/organisms/features/kit";
+import { DEFAULT_ROTATOR } from "@/components/organisms/features/kit/rotator";
+import { Loader } from "@/components/organisms/features/kit/Loader";
+import { Select } from "@/components/atoms/Select";
 
 const COLORS = ["#e53935", "#26c6da", "#1e2a4a", "#f48fb1"];
 const TYPES = ["spinner", "dots-ring", "ring", "dots"] as const;

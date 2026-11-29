@@ -2,9 +2,9 @@
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, HeartPulse, Loader2, Package, RefreshCcw, ShieldAlert, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError } from "@/lib/api";
 
 type Metric = { id: number; parent_id: number; name: string; current: number | null; last: number | null; unit: string; target: string | null; ok: boolean | null };

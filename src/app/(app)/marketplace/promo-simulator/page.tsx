@@ -2,8 +2,8 @@
 import { AlertTriangle, Calculator, Info, Loader2, RefreshCw, Tag } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PageHead, Panel, SearchBox } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { PageHead, Panel, SearchBox } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, rupiah } from "@/lib/api";
 
 /** Same rows as Cek Margin (GET /marketplace/listings/margins): price, real Shopee fee rate, HPP, ads per unit, units sold. */

@@ -7,7 +7,7 @@ import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChannelBadge } from "@/components/ChannelBadge";
+import { ChannelBadge } from "@/components/atoms/ChannelBadge";
 import { api, fmtDate, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 

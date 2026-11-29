@@ -2,9 +2,9 @@
 import { Check, Copy, Loader2, Search, Truck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PageHead, Panel } from "@/components/kit";
-import { RegionSelect } from "@/components/RegionSelect";
-import { Select } from "@/components/Select";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { RegionSelect } from "@/components/molecules/RegionSelect";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, type Region, rupiah } from "@/lib/api";
 
 type Address = { id: number; label: string; name: string; is_default: boolean; region?: Region | null };

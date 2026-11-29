@@ -2,7 +2,7 @@
 import { CalendarClock, Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, download, rupiah } from "@/lib/api";
-import { EmptyState, Panel, RangeButton, useRange } from "@/components/kit";
+import { EmptyState, Panel, RangeButton, useRange } from "@/components/organisms/features/kit";
 
 const Coin = ({ c }: { c: string }) => <span className={`flex h-9 w-9 items-center justify-center rounded-full ${c}`}><span className="h-4 w-5 rounded bg-white/80" /></span>;
 

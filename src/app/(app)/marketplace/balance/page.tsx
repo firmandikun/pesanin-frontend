@@ -2,8 +2,8 @@
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, ExternalLink, Loader2, RefreshCcw, Store, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { PageHead, Panel } from "@/components/kit";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { api, ApiError, rupiah } from "@/lib/api";
 
 type Totals = { balance: number | null; pending: number | null; released: number | null };

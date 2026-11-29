@@ -3,16 +3,16 @@ import { BarChart3, BookOpen, Boxes, ChevronDown, ClipboardCheck, Gift, LayoutDa
 import { AlertTriangle, Crown } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { NotificationBell } from "@/components/NotificationBell";
+import { NotificationBell } from "@/components/organisms/NotificationBell";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { FloatingChatDrawer } from "@/components/inbox/FloatingChatDrawer";
+import { FloatingChatDrawer } from "@/components/organisms/features/inbox/FloatingChatDrawer";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { loadSiteConfig, SidebarMenuItem } from "@/lib/site";
 import { canOpen } from "@/lib/roles";
-import { Logo, LogoMark } from "@/components/Logo";
-import { WhatsNew } from "@/components/WhatsNew";
+import { Logo, LogoMark } from "@/components/atoms/Logo";
+import { WhatsNew } from "@/components/organisms/WhatsNew";
 
 type Child = { label: string; href: string; lock?: string };
 type NavItem = { key: string; label: string; icon: LucideIcon; href?: string; badge?: string; children?: Child[]; external?: boolean };

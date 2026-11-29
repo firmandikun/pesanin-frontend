@@ -12,7 +12,7 @@ export type ScanSession = {
   expires_at: string; open: boolean; token?: string;
 };
 export type ScanPayload = { session: ScanSession; store_name: string | null; parcels: Parcel[]; summary: Summary };
-export type ScanResult = { status: ScanStatus; message: string; parcel: Parcel | null; summary?: Summary; order?: import("@/components/scanout/PackCheck").PackOrder | null };
+export type ScanResult = { status: ScanStatus; message: string; parcel: Parcel | null; summary?: Summary; order?: import("@/components/organisms/features/scanout/PackCheck").PackOrder | null };
 
 export const scanTime = (s: string, withDate = false) =>
   new Date(s).toLocaleString("id-ID", withDate ? { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit", second: "2-digit" });

@@ -3,8 +3,8 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Logo } from "@/components/Logo";
-import { BrandIcon } from "@/components/BrandIcon";
+import { Logo } from "@/components/atoms/Logo";
+import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { api, getToken } from "@/lib/api";
 
 /**

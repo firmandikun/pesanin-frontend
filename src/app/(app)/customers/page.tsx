@@ -4,10 +4,10 @@ import { Mail, MessageCircle, Pencil, Phone, ShoppingBag, Trash2, UserRound, Use
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
-import { LabelPicker } from "@/components/inbox/LabelPicker";
-import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Pager, Panel, PER_PAGE, PrimaryBtn, SearchBox, Toggle } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { LabelPicker } from "@/components/organisms/features/inbox/LabelPicker";
+import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Pager, Panel, PER_PAGE, PrimaryBtn, SearchBox, Toggle } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, Paginated, rupiah } from "@/lib/api";
 import { ChatLabel, Customer, labelTone, ORDER_STATUS, showPhone } from "@/lib/inbox";
 

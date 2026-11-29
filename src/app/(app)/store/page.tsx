@@ -5,9 +5,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { askConfirm, showAlert } from "@/components/Dialogs";
-import { PageHead, Panel } from "@/components/kit";
-import { Toggle } from "@/components/ui";
+import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { Toggle } from "@/components/atoms/ui";
 import { api, API_URL, ApiError, getToken, PAYMENT_LABEL, rupiah } from "@/lib/api";
 import { SECTION_HINT, SECTION_LABEL, SectionItem, SectionType, Store, STORE_STYLE_INFO, StoreSection, StoreStyle, StoreTheme } from "@/lib/store";
 

@@ -25,10 +25,10 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { askConfirm, showAlert } from "@/components/Dialogs";
-import { PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
-import { Field, Modal } from "@/components/ui";
+import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
+import { Field, Modal } from "@/components/atoms/ui";
 import { ApiError, rupiah } from "@/lib/api";
 import {
   AdoptedDropshipProduct,

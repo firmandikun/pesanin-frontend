@@ -3,8 +3,8 @@
 import { AlertTriangle, CreditCard, MessageCircle, Package, Store, TrendingUp, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { Panel } from "@/components/kit";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { Panel } from "@/components/organisms/features/kit";
 import { api, rupiah } from "@/lib/api";
 
 type Overview = {

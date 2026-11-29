@@ -5,9 +5,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DateRange } from "@/components/DateRange";
-import { showAlert } from "@/components/Dialogs";
-import { PageHead, Panel } from "@/components/kit";
+import { DateRange } from "@/components/molecules/DateRange";
+import { showAlert } from "@/components/molecules/Dialogs";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { api, ApiError, rupiah } from "@/lib/api";
 
 type Financials = {

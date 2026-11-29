@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, fmtDate, PAYMENT_LABEL, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { EmptyState, Pager, Panel, RangeButton, SearchBox, useRange } from "@/components/kit";
+import { EmptyState, Pager, Panel, RangeButton, SearchBox, useRange } from "@/components/organisms/features/kit";
 
 export default function Transactions() {
   const { user } = useAuth();

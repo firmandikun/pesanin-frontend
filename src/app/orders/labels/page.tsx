@@ -4,8 +4,8 @@ import { FileDown, Printer, Settings } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { Logo } from "@/components/Logo";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { Logo } from "@/components/atoms/Logo";
 import { API_URL, ApiError, api, getToken, Order, rupiah } from "@/lib/api";
 import { openShopeeAwbMerged } from "@/lib/awb";
 import {

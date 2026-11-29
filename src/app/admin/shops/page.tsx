@@ -4,8 +4,8 @@ import { AlertTriangle, Search } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { Pager, Panel } from "@/components/kit";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { Pager, Panel } from "@/components/organisms/features/kit";
 import { api, Paginated } from "@/lib/api";
 
 type Shop = { id: number; shop_id: number; shop_name: string; status: string; last_error: string | null; orders_synced_at: string | null; refresh_expires_at: string | null; created_at: string; orders_count: number; user: { id: number; name: string; email: string; store_name: string } | null };

@@ -2,9 +2,9 @@
 import { AlertTriangle, Check, Loader2, MessageSquareReply, RefreshCcw, Send, Settings2, Star, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { askConfirm, showAlert } from "@/components/Dialogs";
-import { Pager, PageHead, Panel, SearchBox, Toggle } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
+import { Pager, PageHead, Panel, SearchBox, Toggle } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, Paginated } from "@/lib/api";
 
 type Review = {

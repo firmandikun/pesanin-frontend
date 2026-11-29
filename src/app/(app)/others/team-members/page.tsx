@@ -3,9 +3,9 @@ import { BarChart3, Info, Pencil, Trash2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
-import { Dialog, DialogActions, EmptyState, FieldLabel, fmtDateLong, PageHead, Pager, Panel, PrimaryBtn, SearchBox, Toggle, useResource } from "@/components/kit";
-import { Select } from "@/components/Select";
-import { askConfirm } from "@/components/Dialogs";
+import { Dialog, DialogActions, EmptyState, FieldLabel, fmtDateLong, PageHead, Pager, Panel, PrimaryBtn, SearchBox, Toggle, useResource } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 type M = { id: number; name: string; email?: string; phone?: string; role: string; accept_orders: boolean; landing_access: boolean; is_active: boolean; created_at: string; can_login?: boolean; last_login_at?: string | null };
 // What each role can open after signing in (enforced by the API too).

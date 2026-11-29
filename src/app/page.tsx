@@ -1,9 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 import { Geist } from "next/font/google";
 import Link from "next/link";
-import { DemoLink, Faq, HomeHeader, PricingPlans, SegmentTabs } from "@/components/home/HomeClient";
-import { WRAP, Wordmark } from "@/components/home/shared";
-import { WaLink } from "@/components/marketing/Contact";
+import { DemoLink, Faq, HomeHeader, PricingPlans, SegmentTabs } from "@/components/organisms/features/home/HomeClient";
+import { WRAP, Wordmark } from "@/components/organisms/features/home/shared";
+import { WaLink } from "@/components/organisms/features/marketing/Contact";
 
 /* Landing page, sliced from Figma "Pesanin" → Beranda (node 1:4193). Desktop frame is 1440px wide. */
 

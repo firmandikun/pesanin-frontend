@@ -2,10 +2,10 @@
 import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, FileText, Megaphone, Plug, Send, Users } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
-import { WaBubble } from "@/components/inbox/WaBubble";
-import { Dialog, EmptyState, FieldLabel, PageHead, Pager, Panel, PrimaryBtn, Toggle } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { WaBubble } from "@/components/organisms/features/inbox/WaBubble";
+import { Dialog, EmptyState, FieldLabel, PageHead, Pager, Panel, PrimaryBtn, Toggle } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, Paginated } from "@/lib/api";
 import { BROADCAST_STATUS, BroadcastRow, BroadcastStatus, CATEGORY, fillBody, QUALITY, RECIPIENT_STATUS, tierLabel, WaTemplate } from "@/lib/broadcast";
 import { ChatLabel, showPhone } from "@/lib/inbox";

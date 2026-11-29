@@ -2,10 +2,10 @@
 import { BadgePercent, Gift, Layers, Loader2, Plus, RefreshCcw, Star, Ticket, Zap } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { askConfirm, showAlert } from "@/components/Dialogs";
-import { PageHead, Panel } from "@/components/kit";
-import { PromoForm, type PromoType } from "@/components/marketplace/PromoForms";
-import { Select } from "@/components/Select";
+import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { PromoForm, type PromoType } from "@/components/organisms/features/marketplace/PromoForms";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError } from "@/lib/api";
 
 type Promo = { id: string; name: string; start_time: number | null; end_time: number | null; status: string; detail: string; code?: string | null; usage?: string | null; disabled?: boolean; items?: { item_id: number; name: string | null }[] };

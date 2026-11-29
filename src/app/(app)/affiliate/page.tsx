@@ -3,8 +3,8 @@ import { ArrowRight, Copy, Megaphone, Trash2, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, Product, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { CardTitle, Dialog, DialogActions, EmptyState, FieldLabel, Panel, PrimaryBtn, Toggle } from "@/components/kit";
-import { askConfirm } from "@/components/Dialogs";
+import { CardTitle, Dialog, DialogActions, EmptyState, FieldLabel, Panel, PrimaryBtn, Toggle } from "@/components/organisms/features/kit";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 function AffiliateArt() {
   return (

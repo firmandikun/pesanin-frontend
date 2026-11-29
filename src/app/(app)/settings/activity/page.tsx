@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, fmtDate, Paginated } from "@/lib/api";
-import { Pagination } from "@/components/ui";
+import { Pagination } from "@/components/atoms/ui";
 
 type Log = { id: number; action: string; description: string; ip_address: string; created_at: string };
 

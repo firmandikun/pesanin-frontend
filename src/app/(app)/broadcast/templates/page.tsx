@@ -2,10 +2,10 @@
 import { FileText, Info, Plus, RefreshCcw, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
-import { WaBubble } from "@/components/inbox/WaBubble";
-import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Panel, PrimaryBtn } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { WaBubble } from "@/components/organisms/features/inbox/WaBubble";
+import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Panel, PrimaryBtn } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError } from "@/lib/api";
 import { CATEGORY, fillBody, TEMPLATE_STATUS, WaTemplate } from "@/lib/broadcast";
 

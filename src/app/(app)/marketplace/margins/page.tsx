@@ -2,9 +2,9 @@
 import { AlertTriangle, Info, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PageHead, Panel, SearchBox } from "@/components/kit";
-import { Select } from "@/components/Select";
-import { PriceDialog } from "@/components/marketplace/ProductTools";
+import { PageHead, Panel, SearchBox } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
+import { PriceDialog } from "@/components/organisms/features/marketplace/ProductTools";
 import { api, rupiah } from "@/lib/api";
 
 type Row = {

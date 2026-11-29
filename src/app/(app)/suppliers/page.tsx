@@ -2,9 +2,9 @@
 import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
-import { EmptyState, PageHead, Panel, PrimaryBtn } from "@/components/kit";
-import { SupplierDialog } from "@/components/finance/SupplierDialog";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { EmptyState, PageHead, Panel, PrimaryBtn } from "@/components/organisms/features/kit";
+import { SupplierDialog } from "@/components/organisms/features/finance/SupplierDialog";
 import { api, rupiah } from "@/lib/api";
 
 type Supplier = { id: number; name: string; phone: string | null; email: string | null; address: string | null; payment_terms_days: number; notes: string | null; owed?: number; orders?: number };

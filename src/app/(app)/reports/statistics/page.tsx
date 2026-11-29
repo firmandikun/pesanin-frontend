@@ -2,9 +2,9 @@
 import { Eye, ShoppingCart } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, PAY_STATUS_LABEL, PAYMENT_LABEL, rupiah, STATUS_LABEL } from "@/lib/api";
-import { DateRange, useDefaultRange } from "@/components/DateRange";
-import { StatCard } from "@/components/ui";
-import { BackfillNotice, useBackfillReload } from "@/components/BackfillNotice";
+import { DateRange, useDefaultRange } from "@/components/molecules/DateRange";
+import { StatCard } from "@/components/atoms/ui";
+import { BackfillNotice, useBackfillReload } from "@/components/molecules/BackfillNotice";
 
 function Breakdown({ title, rows, labels }: { title: string; rows: { label: string; total: number }[]; labels?: Record<string, string> }) {
   const sum = rows.reduce((a, r) => a + Number(r.total), 0) || 1;

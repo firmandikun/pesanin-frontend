@@ -2,9 +2,9 @@
 import { ArrowDownRight, ArrowUpRight, ExternalLink, Loader2, Plus, Search, Star, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
-import { ShopeeMark } from "@/components/ChannelBadge";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
 import { api, ApiError, rupiah } from "@/lib/api";
 
 type Status = { shopee: boolean; trends: boolean; source: { shopee: "own" | "pesanin" | null; trends: "own" | "pesanin" | null }; quota: { limit: number | null; used: number }; periods: Record<string, string> };

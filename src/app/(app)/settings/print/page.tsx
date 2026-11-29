@@ -1,7 +1,7 @@
 "use client";
-import { PageHead } from "@/components/kit";
-import { PrintSettingsCard } from "@/components/PrintSettingsCard";
-import { DirectPrinterCard } from "@/components/DirectPrinterCard";
+import { PageHead } from "@/components/organisms/features/kit";
+import { PrintSettingsCard } from "@/components/organisms/PrintSettingsCard";
+import { DirectPrinterCard } from "@/components/organisms/DirectPrinterCard";
 
 export default function PrintSettingsPage() {
   return (

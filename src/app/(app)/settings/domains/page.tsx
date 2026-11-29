@@ -3,8 +3,8 @@ import { Globe, Link2, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Dialog, DialogActions, EmptyState, FieldLabel, fmtDateLong, PageHead, Panel, PrimaryBtn, useResource } from "@/components/kit";
-import { askConfirm } from "@/components/Dialogs";
+import { Dialog, DialogActions, EmptyState, FieldLabel, fmtDateLong, PageHead, Panel, PrimaryBtn, useResource } from "@/components/organisms/features/kit";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 type Domain = { id: number; domain: string; status: "pending" | "connected"; is_default: boolean; created_at: string };
 

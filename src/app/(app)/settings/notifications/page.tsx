@@ -1,8 +1,8 @@
 "use client";
 import { Bell, Send } from "lucide-react";
 import { useState } from "react";
-import { PageHead, Panel, Toggle } from "@/components/kit";
-import { TelegramConnect } from "@/components/TelegramConnect";
+import { PageHead, Panel, Toggle } from "@/components/organisms/features/kit";
+import { TelegramConnect } from "@/components/organisms/TelegramConnect";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 

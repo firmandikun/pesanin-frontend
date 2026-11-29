@@ -1,12 +1,12 @@
 "use client";
 
 import { ExternalLink, Eye, EyeOff, Pencil, PlayCircle, Plus, Search, Trash2 } from "lucide-react";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 import { notFound, useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { DatePicker } from "@/components/DatePicker";
-import { Dialog, DialogActions, FieldLabel, Pager, Panel, Toggle } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { DatePicker } from "@/components/molecules/DatePicker";
+import { Dialog, DialogActions, FieldLabel, Pager, Panel, Toggle } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, isoDate, Paginated } from "@/lib/api";
 import { TUTORIAL_CATEGORIES, youtubeId } from "@/lib/content";
 

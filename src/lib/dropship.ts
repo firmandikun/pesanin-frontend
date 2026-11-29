@@ -2,7 +2,7 @@
 
 import { api, API_URL, getToken, Product, Rate } from "@/lib/api";
 import { useEffect, useState } from "react";
-import type { CheckoutData } from "@/components/landing/BlockRenderer";
+import type { CheckoutData } from "@/components/organisms/features/landing/BlockRenderer";
 import type { Block, LandingPage } from "@/lib/landing";
 
 export type DropshipProductType = "physical" | "digital";

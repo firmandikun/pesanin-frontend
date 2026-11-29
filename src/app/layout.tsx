@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { DialogHost } from "@/components/Dialogs";
-import { QueryProvider } from "@/components/QueryProvider";
+import { DialogHost } from "@/components/molecules/Dialogs";
+import { QueryProvider } from "@/components/templates/QueryProvider";
 
 export const metadata: Metadata = {
   title: "Pesanin — Terima pesanan rapi, tanpa ribet",

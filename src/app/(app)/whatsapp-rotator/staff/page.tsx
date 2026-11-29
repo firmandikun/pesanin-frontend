@@ -2,10 +2,10 @@
 import { CalendarPlus, ListFilter, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Pager, Panel, PrimaryBtn, SearchBox, Toggle, useResource } from "@/components/kit";
-import { DAYS } from "@/components/kit/rotator";
-import { Select } from "@/components/Select";
-import { askConfirm } from "@/components/Dialogs";
+import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Pager, Panel, PrimaryBtn, SearchBox, Toggle, useResource } from "@/components/organisms/features/kit";
+import { DAYS } from "@/components/organisms/features/kit/rotator";
+import { Select } from "@/components/atoms/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 type Staff = { id: number; name: string; phone: string; is_active: boolean; schedule?: Record<string, { on: boolean; start: string; end: string }> | null };
 

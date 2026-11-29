@@ -3,7 +3,7 @@ import { KeyRound, Landmark, Plus, Trash2, UserRound } from "lucide-react";
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Field, Section } from "@/components/ui";
+import { Field, Section } from "@/components/atoms/ui";
 
 export default function Account() {
   const { user, setUser } = useAuth();

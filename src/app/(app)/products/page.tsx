@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, Paginated, Product, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Empty, IconTile, Modal, PageHeader, Pagination, StatCard, Tabs } from "@/components/ui";
-import { Select } from "@/components/Select";
-import { askConfirm } from "@/components/Dialogs";
+import { Empty, IconTile, Modal, PageHeader, Pagination, StatCard, Tabs } from "@/components/atoms/ui";
+import { Select } from "@/components/atoms/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 export default function Products() {
   const qc = useQueryClient();

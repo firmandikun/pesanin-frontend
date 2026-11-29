@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
-import { AuthShowcase } from "@/components/AuthShowcase";
+import { Logo } from "@/components/atoms/Logo";
+import { AuthShowcase } from "@/components/organisms/AuthShowcase";
 
 /** Sign-in / sign-up: product showcase carousel on the left, the form card on the right. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {

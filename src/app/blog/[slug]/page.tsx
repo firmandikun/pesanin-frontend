@@ -4,8 +4,8 @@ import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArticleBody } from "@/components/marketing/ArticleBody";
-import { SitePage } from "@/components/marketing/SiteChrome";
+import { ArticleBody } from "@/components/organisms/features/marketing/ArticleBody";
+import { SitePage } from "@/components/organisms/features/marketing/SiteChrome";
 import { fmtPostDate, postBySlug, POSTS } from "@/lib/blog";
 import { publicApi } from "@/lib/content";
 

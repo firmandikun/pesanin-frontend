@@ -2,7 +2,7 @@
 
 import { Bell, Lock, Mail, MessageCircle, PanelLeft, Save, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { FieldLabel, Panel, Toggle } from "@/components/kit";
+import { FieldLabel, Panel, Toggle } from "@/components/organisms/features/kit";
 import { api, ApiError } from "@/lib/api";
 import type { SidebarMenuItem } from "@/lib/site";
 

@@ -1,11 +1,11 @@
 "use client";
 
 import { Eye, FileText, Pencil, Plus, Search, Send, Trash2 } from "lucide-react";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Pager, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { Pager, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, Paginated } from "@/lib/api";
 
 type Post = { id: number; slug: string; title: string; category: string; excerpt: string; cover_url: string | null; is_published: boolean; published_at: string | null; views: number; updated_at: string };

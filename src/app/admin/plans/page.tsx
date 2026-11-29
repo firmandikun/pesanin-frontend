@@ -2,8 +2,8 @@
 
 import { Infinity as Unlimited, Lock, RotateCcw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, rupiah } from "@/lib/api";
 
 type Limits = Record<string, number | null>;

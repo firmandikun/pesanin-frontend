@@ -1,5 +1,5 @@
 "use client";
-import { todayRange } from "@/components/DatePicker";
+import { todayRange } from "@/components/molecules/DatePicker";
 
 import {
   AlertTriangle, ArrowRight, CheckCircle2, ChevronRight, CircleDollarSign,
@@ -7,9 +7,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { PageHead, Panel } from "@/components/kit";
-import { ShopWorkspaceNav } from "@/components/marketplace/ShopWorkspaceNav";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { ShopWorkspaceNav } from "@/components/organisms/features/marketplace/ShopWorkspaceNav";
 import { api, isoDate, Order, Paginated, rupiah } from "@/lib/api";
 
 type Shop = {

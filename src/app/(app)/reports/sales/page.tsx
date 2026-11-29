@@ -2,9 +2,9 @@
 import { BadgeCheck, Package, ShoppingBag, Store, TrendingUp, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, rupiah } from "@/lib/api";
-import { BarChart, StatCard } from "@/components/ui";
-import { DateRange, useDefaultRange } from "@/components/DateRange";
-import { BackfillNotice, useBackfillReload } from "@/components/BackfillNotice";
+import { BarChart, StatCard } from "@/components/atoms/ui";
+import { DateRange, useDefaultRange } from "@/components/molecules/DateRange";
+import { BackfillNotice, useBackfillReload } from "@/components/molecules/BackfillNotice";
 
 export default function SalesReport() {
   const [range, setRange] = useState(useDefaultRange());

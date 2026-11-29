@@ -4,8 +4,8 @@ import { use, useEffect, useState } from "react";
 import { captureAttribution } from "@/lib/attribution";
 import { api, API_URL } from "@/lib/api";
 import { LandingPage } from "@/lib/landing";
-import { BlockView, CheckoutData, visibilityClass } from "@/components/landing/BlockRenderer";
-import { mergePixels, PixelScripts } from "@/components/PixelScripts";
+import { BlockView, CheckoutData, visibilityClass } from "@/components/organisms/features/landing/BlockRenderer";
+import { mergePixels, PixelScripts } from "@/components/templates/PixelScripts";
 
 type Data = { page: LandingPage; store: { store_name: string; whatsapp?: string }; products: CheckoutData; global_pixels?: Record<string, string[]> };
 

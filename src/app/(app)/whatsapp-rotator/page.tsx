@@ -3,9 +3,9 @@ import { Copy, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { EmptyState, PageHead, Pager, Panel, PrimaryBtn, RangeButton, SearchBox, useRange } from "@/components/kit";
+import { EmptyState, PageHead, Pager, Panel, PrimaryBtn, RangeButton, SearchBox, useRange } from "@/components/organisms/features/kit";
 import { useRouter } from "next/navigation";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 export default function Rotators() {
   const router = useRouter();

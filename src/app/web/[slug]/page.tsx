@@ -1,8 +1,8 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useState } from "react";
-import { CompanySiteView } from "@/components/company/CompanySiteView";
-import { mergePixels, PixelScripts } from "@/components/PixelScripts";
+import { CompanySiteView } from "@/components/organisms/features/company/CompanySiteView";
+import { mergePixels, PixelScripts } from "@/components/templates/PixelScripts";
 import { api } from "@/lib/api";
 import { captureAttribution } from "@/lib/attribution";
 import { PublicCompanySite } from "@/lib/company";

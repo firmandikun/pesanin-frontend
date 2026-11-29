@@ -3,8 +3,8 @@ import { Check, Download, ExternalLink, FileImage, ListFilter, PenSquare, Trash2
 import { useEffect, useState } from "react";
 import { api, fmtDate, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Pager, Panel, RangeButton, SearchBox, useRange, useResource } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Pager, Panel, RangeButton, SearchBox, useRange, useResource } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 
 type Conf = { id: number; order_code: string; order_id?: number; account_name: string; bank?: string; amount: number; transfer_date: string; proof?: string; status: string; created_at: string };
 const ST: Record<string, string> = { pending: "bg-amber-50 text-amber-700", approved: "bg-emerald-50 text-emerald-700", rejected: "bg-rose-50 text-rose-700" };

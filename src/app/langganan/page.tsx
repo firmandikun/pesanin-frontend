@@ -3,12 +3,12 @@ import { ArrowRight, Check, Clock, Database, Hourglass, LogOut, MessageCircle, S
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
-import { Logo } from "@/components/Logo";
-import type { Billing, PlanInfo } from "@/components/billing/types";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { Logo } from "@/components/atoms/Logo";
+import type { Billing, PlanInfo } from "@/components/organisms/features/billing/types";
 import { api, ApiError, rupiah } from "@/lib/api";
 import { AuthProvider, useAuth } from "@/lib/auth";
-import { WaLink } from "@/components/marketing/Contact";
+import { WaLink } from "@/components/organisms/features/marketing/Contact";
 
 const num = (v: number | null, unit: string) => (v === null ? `${unit} tanpa batas` : `${v.toLocaleString("id-ID")} ${unit}`);
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "");

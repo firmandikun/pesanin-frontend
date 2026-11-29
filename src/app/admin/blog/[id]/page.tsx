@@ -1,13 +1,13 @@
 "use client";
 
 import { ArrowLeft, Bold, Eye, Heading2, Heading3, ImagePlus, Link2, List, Loader2, Quote, Save, Send, Trash2, Upload } from "lucide-react";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { DatePicker } from "@/components/DatePicker";
-import { FieldLabel, Panel, Toggle } from "@/components/kit";
-import { ArticleBody } from "@/components/marketing/ArticleBody";
+import { DatePicker } from "@/components/molecules/DatePicker";
+import { FieldLabel, Panel, Toggle } from "@/components/organisms/features/kit";
+import { ArticleBody } from "@/components/organisms/features/marketing/ArticleBody";
 import { api, API_URL, ApiError, getToken, isoDate } from "@/lib/api";
 
 type Post = { id?: number; title: string; slug: string; category: string; excerpt: string; body: string; cover_url: string; is_published: boolean; published_at: string | null };

@@ -20,9 +20,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { askConfirm, showAlert } from "@/components/Dialogs";
-import { Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
+import { Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { ApiError, rupiah } from "@/lib/api";
 import {
   AdminDropshipStats,

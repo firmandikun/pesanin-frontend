@@ -3,9 +3,9 @@ import { ArrowRight, ArrowRightToLine, ClipboardList, Edit3, MessageCircle, Plus
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { Dialog, DialogActions, FieldLabel, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
-import { askConfirm } from "@/components/Dialogs";
+import { Dialog, DialogActions, FieldLabel, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 type Tpl = { id: number; event: string; name: string; message: string; is_active: boolean; updated_at: string };
 

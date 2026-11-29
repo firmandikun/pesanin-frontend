@@ -3,7 +3,7 @@
 import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark } from "@/components/atoms/Logo";
 import { api, ApiError, setToken } from "@/lib/api";
 
 /** Sign-in for Pesanin staff. Seller accounts are turned away here and use /login. */

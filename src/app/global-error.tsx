@@ -1,5 +1,5 @@
 "use client";
-import { ErrorScreen } from "@/components/ErrorScreen";
+import { ErrorScreen } from "@/components/molecules/ErrorScreen";
 import "./globals.css";
 
 /** Errors in the root layout itself (replaces the whole page, so it brings its own <html>). */

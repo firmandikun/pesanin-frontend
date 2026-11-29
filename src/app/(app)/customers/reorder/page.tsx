@@ -2,7 +2,7 @@
 import { Check, Loader2, Megaphone, MessageCircle, Repeat, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { PageHead, Panel } from "@/components/kit";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { api, ApiError, rupiah } from "@/lib/api";
 
 type Row = { phone: string; name: string; last_order_at: string; days_since: number; orders: number; spent: number; products: string[]; product_slug: string | null; message: string };

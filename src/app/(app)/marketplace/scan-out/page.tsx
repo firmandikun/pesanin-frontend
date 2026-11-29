@@ -2,11 +2,11 @@
 import { CheckCircle2, FileDown, History, Loader2, PackageCheck, QrCode, RefreshCcw, ScanLine, Smartphone, Trash2 } from "lucide-react";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
-import { PageHead, Panel } from "@/components/kit";
-import { Modal, Pagination } from "@/components/ui";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { Modal, Pagination } from "@/components/atoms/ui";
 import { api, ApiError, type Paginated } from "@/lib/api";
-import { CheckToggle, PackPanel, useCheckToggle, usePackCheck } from "@/components/scanout/PackCheck";
+import { CheckToggle, PackPanel, useCheckToggle, usePackCheck } from "@/components/organisms/features/scanout/PackCheck";
 import { downloadScanPdf, scanTime, STATUS_STYLE, type Count, type ScanPayload, type ScanResult, type Summary } from "@/lib/scanOut";
 
 type HistoryRow = { id: number; status: string; scanned_by: string | null; parcels_count: number; started_at: string; finished_at: string | null; open: boolean };

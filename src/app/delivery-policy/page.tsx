@@ -1,5 +1,5 @@
 import { Truck } from "lucide-react";
-import { LegalLayout } from "@/components/marketing/LegalLayout";
+import { LegalLayout } from "@/components/organisms/features/marketing/LegalLayout";
 
 export const metadata = {
   title: "Kebijakan Pengiriman · Pesanin",

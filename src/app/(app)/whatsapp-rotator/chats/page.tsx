@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, fmtDate, Paginated } from "@/lib/api";
-import { EmptyState, PageHead, Pager, Panel, SearchBox } from "@/components/kit";
+import { EmptyState, PageHead, Pager, Panel, SearchBox } from "@/components/organisms/features/kit";
 
 export default function Chats() {
   const [q, setQ] = useState("");

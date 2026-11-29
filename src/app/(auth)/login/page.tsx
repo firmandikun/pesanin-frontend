@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AuthForm, landingFor } from "@/components/AuthForm";
+import { AuthForm, landingFor } from "@/components/organisms/AuthForm";
 import { api, getToken } from "@/lib/api";
 import type { User } from "@/lib/auth";
 

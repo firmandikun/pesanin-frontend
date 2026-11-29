@@ -1,18 +1,18 @@
 "use client";
 import { AlertCircle, ArrowLeft, Check, CheckCheck, CheckCircle2, Eye, ImagePlus, Info, Loader2, MessageCircle, MessageSquareQuote, PanelRight, Pin, RefreshCcw, RotateCcw, Search, Send, Unplug, UserRound } from "lucide-react";
 import Link from "next/link";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { PageHead } from "@/components/kit";
-import { CHAT_EVENT } from "@/components/NotificationBell";
-import { Select } from "@/components/Select";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { PageHead } from "@/components/organisms/features/kit";
+import { CHAT_EVENT } from "@/components/organisms/NotificationBell";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ChatLabel, keyQuery, labelTone, QuickReply, TeamLite, ThreadKey } from "@/lib/inbox";
-import { LabelPicker } from "@/components/inbox/LabelPicker";
-import { ThreadSidebar } from "@/components/inbox/ThreadSidebar";
+import { LabelPicker } from "@/components/organisms/features/inbox/LabelPicker";
+import { ThreadSidebar } from "@/components/organisms/features/inbox/ThreadSidebar";
 
 type Channel = "shopee" | "facebook" | "instagram" | "whatsapp" | "store";
 type Conv = { channel: Channel; source_id: number | string; source_name: string; id: string; to_id: number | string; name: string; avatar: string | null; unread: number; pinned: boolean; last_text: string; last_from_me: boolean; at: string | null;

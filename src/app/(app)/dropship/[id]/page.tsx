@@ -27,10 +27,10 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect, useMemo, useState } from "react";
-import { PageHead, Panel } from "@/components/kit";
-import { BlockView } from "@/components/landing/BlockRenderer";
-import { LandingPageBuilder } from "@/components/landing/LandingPageBuilder";
-import { Field, MoneyInput } from "@/components/ui";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { BlockView } from "@/components/organisms/features/landing/BlockRenderer";
+import { LandingPageBuilder } from "@/components/organisms/features/landing/LandingPageBuilder";
+import { Field, MoneyInput } from "@/components/atoms/ui";
 import { ApiError, rupiah } from "@/lib/api";
 import { LandingPage } from "@/lib/landing";
 import {

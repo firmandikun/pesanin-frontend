@@ -1,9 +1,9 @@
 import { ArrowRight, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SitePage } from "@/components/marketing/SiteChrome";
-import { TutorialLibrary } from "@/components/marketing/TutorialLibrary";
-import { WaLink } from "@/components/marketing/Contact";
+import { SitePage } from "@/components/organisms/features/marketing/SiteChrome";
+import { TutorialLibrary } from "@/components/organisms/features/marketing/TutorialLibrary";
+import { WaLink } from "@/components/organisms/features/marketing/Contact";
 
 export const metadata: Metadata = { title: "Tutorial Pesanin", description: "Pelajari cara memaksimalkan Pesanin: hubungkan Shopee, isi HPP, baca transaksi, pengeluaran, iklan, checkout, dan inbox WhatsApp." };
 

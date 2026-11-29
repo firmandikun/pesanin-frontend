@@ -2,8 +2,8 @@
 import { AlertTriangle, CheckCircle2, ChevronRight, Copy, ExternalLink, Loader2, MessageCircle, RefreshCcw, Send, Unplug } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
-import { PageHead, Panel } from "@/components/kit";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { api, ApiError } from "@/lib/api";
 
 type Status = {

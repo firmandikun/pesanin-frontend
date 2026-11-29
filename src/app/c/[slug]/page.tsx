@@ -2,9 +2,9 @@
 import { use, useEffect, useState } from "react";
 import { captureAttribution } from "@/lib/attribution";
 import { api, Product } from "@/lib/api";
-import { CheckoutExtras, CheckoutForm, Store } from "@/components/CheckoutForm";
-import { PaymentReturn } from "@/components/PaymentReturn";
-import { mergePixels, PixelScripts } from "@/components/PixelScripts";
+import { CheckoutExtras, CheckoutForm, Store } from "@/components/organisms/CheckoutForm";
+import { PaymentReturn } from "@/components/templates/PaymentReturn";
+import { mergePixels, PixelScripts } from "@/components/templates/PixelScripts";
 
 export default function PublicCheckout({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);

@@ -1,12 +1,12 @@
 "use client";
 import { Bot, CheckCircle2, CreditCard, ExternalLink, Loader2, MapPinned, MessageCircle, ShoppingBag, TrendingUp, Truck, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
-import { PageHead, Panel } from "@/components/kit";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { api, ApiError } from "@/lib/api";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 import { useAuth } from "@/lib/auth";
 import Link from "next/link";
-import { ShopeeMark } from "@/components/ChannelBadge";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
 
 type State = { connected: boolean; is_production?: boolean; verified_at?: string; last_error?: string | null; settings?: { cod_type?: string; delivery?: { enabled?: boolean; sandbox?: boolean; vehicle?: string } } | null; keys?: Record<string, string | null>; webhook_url?: string | null; verify_token?: string | null; details?: { display_phone?: string; verified_name?: string; quality?: string } | null; from_env?: boolean };
 type All = { kiriminaja?: State; rajaongkir?: State; midtrans: State; shopee_affiliate: State; serpapi: State; whatsapp_cloud: State; gemini?: State };

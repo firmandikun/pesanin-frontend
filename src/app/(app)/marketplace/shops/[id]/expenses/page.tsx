@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { ExpensesView } from "@/components/finance/ExpensesView";
-import { PageHead } from "@/components/kit";
-import { ShopWorkspaceNav } from "@/components/marketplace/ShopWorkspaceNav";
+import { ExpensesView } from "@/components/organisms/features/finance/ExpensesView";
+import { PageHead } from "@/components/organisms/features/kit";
+import { ShopWorkspaceNav } from "@/components/organisms/features/marketplace/ShopWorkspaceNav";
 import { api } from "@/lib/api";
 
 type Shop = { id: number; shop_name: string };

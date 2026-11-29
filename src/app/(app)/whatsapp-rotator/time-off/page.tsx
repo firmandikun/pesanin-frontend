@@ -1,10 +1,10 @@
 "use client";
 import { CalendarX, Trash2 } from "lucide-react";
-import { DatePicker } from "@/components/DatePicker";
+import { DatePicker } from "@/components/molecules/DatePicker";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Pager, Panel, PrimaryBtn, SearchBox, useResource } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Pager, Panel, PrimaryBtn, SearchBox, useResource } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 
 type Off = { id: number; cs_staff_id: number; start_date: string; end_date: string; note?: string; staff?: { name: string } };
 

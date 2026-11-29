@@ -2,12 +2,12 @@
 import { AlertTriangle, CheckCircle2, FileDown, MessageCircleMore, Loader2, Plus, Send, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PageHead, Panel, Toggle } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { PageHead, Panel, Toggle } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError } from "@/lib/api";
 import { WaTemplate } from "@/lib/broadcast";
 import { useAuth } from "@/lib/auth";
-import { TelegramConnect, type TelegramState } from "@/components/TelegramConnect";
+import { TelegramConnect, type TelegramState } from "@/components/organisms/TelegramConnect";
 
 /** One scheduled send: the time (WIB) and which labels — only unprinted ones, or every ready label. */
 type AwbSlot = { time: string; scope: "new" | "all" };

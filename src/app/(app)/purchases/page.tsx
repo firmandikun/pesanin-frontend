@@ -3,8 +3,8 @@ import { AlertTriangle, PackageOpen, PackageSearch, ShoppingBag, Wallet } from "
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { EmptyState, PageHead, Pager, Panel, PrimaryBtn, SearchBox } from "@/components/kit";
-import { Purchase, PurchaseDetail, PurchaseForm } from "@/components/finance/PurchaseDialogs";
+import { EmptyState, PageHead, Pager, Panel, PrimaryBtn, SearchBox } from "@/components/organisms/features/kit";
+import { Purchase, PurchaseDetail, PurchaseForm } from "@/components/organisms/features/finance/PurchaseDialogs";
 import { api, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 

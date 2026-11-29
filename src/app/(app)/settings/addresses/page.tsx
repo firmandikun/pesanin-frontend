@@ -2,9 +2,9 @@
 import { MapPin, Pencil, Plus, Trash2, Warehouse } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { Empty, Field, IconTile, Modal } from "@/components/ui";
-import { RegionSelect } from "@/components/RegionSelect";
-import { askConfirm } from "@/components/Dialogs";
+import { Empty, Field, IconTile, Modal } from "@/components/atoms/ui";
+import { RegionSelect } from "@/components/molecules/RegionSelect";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 type Address = { id?: number; label: string; name: string; phone: string; address: string; region_id?: number | null; region?: { label: string } | null; postal_code?: string; is_default: boolean };
 const empty: Address = { label: "", name: "", phone: "", address: "", region_id: null, postal_code: "", is_default: false };

@@ -8,10 +8,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, Paginated, Product } from "@/lib/api";
 import { LandingPage } from "@/lib/landing";
-import { Pagination } from "@/components/ui";
-import { Select } from "@/components/Select";
-import { askConfirm, askText } from "@/components/Dialogs";
-import { BuilderTabs } from "@/components/company/BuilderTabs";
+import { Pagination } from "@/components/atoms/ui";
+import { Select } from "@/components/atoms/Select";
+import { askConfirm, askText } from "@/components/molecules/Dialogs";
+import { BuilderTabs } from "@/components/organisms/features/company/BuilderTabs";
 
 const STATUS_DOT: Record<string, string> = { published: "bg-emerald-500", draft: "bg-slate-400", archived: "bg-amber-500" };
 

@@ -1,8 +1,8 @@
 "use client";
 import { CheckCircle2, Loader2, PackageCheck, Search, Truck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { askConfirm, askText, showAlert } from "@/components/Dialogs";
-import { Panel } from "@/components/kit";
+import { askConfirm, askText, showAlert } from "@/components/molecules/Dialogs";
+import { Panel } from "@/components/organisms/features/kit";
 import { api, ApiError, Paginated, rupiah } from "@/lib/api";
 
 type Row = {

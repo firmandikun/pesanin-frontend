@@ -1,11 +1,11 @@
 "use client";
 import { CalendarDays, ClipboardList, Package, Receipt, ShoppingBag, Truck } from "lucide-react";
-import { DatePicker } from "@/components/DatePicker";
+import { DatePicker } from "@/components/molecules/DatePicker";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { api, ApiError, Product, rupiah } from "@/lib/api";
-import { CardTitle, FieldLabel, PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { CardTitle, FieldLabel, PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 
 const KIND_TITLE: Record<string, [string, string]> = { product: ["Jumlah potongan produk", "Diskon produk"], order: ["Jumlah pesanan", "Diskon pesanan"], shipping: ["Potongan ongkos kirim", "Diskon pengiriman"] };
 

@@ -1,11 +1,11 @@
 "use client";
 import { Megaphone, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { DatePicker } from "@/components/DatePicker";
-import { Dialog, DialogActions, FieldLabel, Pager, PageHead, Panel, useResource } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { DatePicker } from "@/components/molecules/DatePicker";
+import { Dialog, DialogActions, FieldLabel, Pager, PageHead, Panel, useResource } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, isoDate, rupiah } from "@/lib/api";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 type Spend = { id: number; platform: string; spent_on: string; amount: number; campaign: string | null; note: string | null; synced: boolean; marketplace_shop_id: number | null; product_id: number | null };
 

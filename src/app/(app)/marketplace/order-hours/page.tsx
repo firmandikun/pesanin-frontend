@@ -1,8 +1,8 @@
 "use client";
 import { Clock, Info, Lightbulb, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, rupiah } from "@/lib/api";
 
 type Cell = { orders: number; revenue: number };

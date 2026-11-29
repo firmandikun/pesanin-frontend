@@ -2,8 +2,8 @@
 import { Ban, ShieldCheck, Unlock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, ApiError, fmtDate } from "@/lib/api";
-import { Empty } from "@/components/ui";
-import { Select } from "@/components/Select";
+import { Empty } from "@/components/atoms/ui";
+import { Select } from "@/components/atoms/Select";
 
 type Banned = { id: number; type: "ip" | "phone"; value: string; reason?: string; created_at: string };
 

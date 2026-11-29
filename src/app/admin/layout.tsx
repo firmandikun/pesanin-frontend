@@ -6,7 +6,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark } from "@/components/atoms/Logo";
 import { AuthProvider, useAuth } from "@/lib/auth";
 
 const GROUPS: [string, [string, string, React.ElementType][]][] = [

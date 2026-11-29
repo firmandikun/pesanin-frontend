@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useState } from "react";
-import { LandingPageBuilder } from "@/components/landing/LandingPageBuilder";
+import { LandingPageBuilder } from "@/components/organisms/features/landing/LandingPageBuilder";
 import { api, Product } from "@/lib/api";
 import { LandingPage } from "@/lib/landing";
 

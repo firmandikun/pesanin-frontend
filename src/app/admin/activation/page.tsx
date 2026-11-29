@@ -3,8 +3,8 @@
 import { MessageCircle, Rocket } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError } from "@/lib/api";
 
 type Report = {

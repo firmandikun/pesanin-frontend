@@ -4,10 +4,10 @@ import {
   Smartphone, Building2, Trash2, Upload, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BuilderTabs } from "@/components/company/BuilderTabs";
-import { askConfirm, showAlert } from "@/components/Dialogs";
-import { Panel } from "@/components/kit";
-import { Toggle } from "@/components/ui";
+import { BuilderTabs } from "@/components/organisms/features/company/BuilderTabs";
+import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
+import { Panel } from "@/components/organisms/features/kit";
+import { Toggle } from "@/components/atoms/ui";
 import { api, API_URL, ApiError, getToken } from "@/lib/api";
 import { BLOCK_HINT, BLOCK_LABEL, COMPANY_ICONS, CompanyBlock, CompanyBlockType, CompanyItem, CompanySite, CompanyStyle, CompanyTheme, STYLE_INFO } from "@/lib/company";
 

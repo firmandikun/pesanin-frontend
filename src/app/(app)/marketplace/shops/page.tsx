@@ -3,12 +3,12 @@ import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Link2, Loader2, Refres
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { BrandIcon } from "@/components/BrandIcon";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { PageHead, Pager, Panel, PER_PAGE } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { BrandIcon } from "@/components/atoms/BrandIcon";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { PageHead, Pager, Panel, PER_PAGE } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError } from "@/lib/api";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 
 type Shop = {
   id: number; platform: "shopee" | "tiktok"; shop_id: number | string; shop_name: string; status: "active" | "expired" | "disconnected"; is_demo: boolean; region: string;

@@ -1,5 +1,5 @@
 "use client";
-import { TutorialLibrary } from "@/components/marketing/TutorialLibrary";
+import { TutorialLibrary } from "@/components/organisms/features/marketing/TutorialLibrary";
 
 export default function Tutorial() {
   return (

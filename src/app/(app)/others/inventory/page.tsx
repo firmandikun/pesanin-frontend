@@ -2,8 +2,8 @@
 import { Package, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { EmptyState, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { EmptyState, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 
 export default function Inventory() {
   const [filter, setFilter] = useState("");

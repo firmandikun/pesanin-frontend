@@ -4,12 +4,12 @@ import { AlertTriangle, ArrowDownRight, Megaphone, Receipt, Store, TrendingUp, W
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { DateRangePicker, todayRange } from "@/components/DatePicker";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { DateRangePicker, todayRange } from "@/components/molecules/DatePicker";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, isoDate, rupiah } from "@/lib/api";
-import { BackfillNotice, useBackfillReload } from "@/components/BackfillNotice";
+import { BackfillNotice, useBackfillReload } from "@/components/molecules/BackfillNotice";
 
 type Money = { orders: number; items: number; gmv: number; revenue: number; fees: number; cogs: number; ads: number; opex: number; gross_profit: number; net_profit: number; margin: number; roas: number | null };
 type Data = {

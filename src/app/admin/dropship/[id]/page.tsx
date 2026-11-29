@@ -23,16 +23,16 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { RegionSelect } from "@/components/RegionSelect";
+import { RegionSelect } from "@/components/molecules/RegionSelect";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useMemo, useRef, useState } from "react";
-import { showAlert } from "@/components/Dialogs";
-import { Panel } from "@/components/kit";
-import { BlockView } from "@/components/landing/BlockRenderer";
-import { CreatePageModal, CreatePageValues } from "@/components/landing/CreatePageModal";
-import { LandingPageBuilder } from "@/components/landing/LandingPageBuilder";
-import { Select } from "@/components/Select";
-import { Field, MoneyInput, Toggle } from "@/components/ui";
+import { showAlert } from "@/components/molecules/Dialogs";
+import { Panel } from "@/components/organisms/features/kit";
+import { BlockView } from "@/components/organisms/features/landing/BlockRenderer";
+import { CreatePageModal, CreatePageValues } from "@/components/organisms/features/landing/CreatePageModal";
+import { LandingPageBuilder } from "@/components/organisms/features/landing/LandingPageBuilder";
+import { Select } from "@/components/atoms/Select";
+import { Field, MoneyInput, Toggle } from "@/components/atoms/ui";
 import { ApiError, rupiah } from "@/lib/api";
 import {
   DROPSHIP_CATEGORIES,

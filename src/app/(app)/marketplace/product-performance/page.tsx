@@ -15,10 +15,10 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { showAlert } from "@/components/Dialogs";
-import { DateRange } from "@/components/DateRange";
-import { PageHead, Pager, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { showAlert } from "@/components/molecules/Dialogs";
+import { DateRange } from "@/components/molecules/DateRange";
+import { PageHead, Pager, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, rupiah } from "@/lib/api";
 
 type Shop = { id: number; shop_name: string; is_demo: boolean; status: string };

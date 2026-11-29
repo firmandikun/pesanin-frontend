@@ -1,10 +1,10 @@
 "use client";
 import { Bot, CheckCircle2, Loader2, MessageSquare, Pencil, Plus, ShieldCheck, Star, Tag, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Panel, PrimaryBtn, SearchBox, Toggle } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { Dialog, DialogActions, EmptyState, FieldLabel, PageHead, Panel, PrimaryBtn, SearchBox, Toggle } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError } from "@/lib/api";
 import { ChatLabel, LABEL_COLORS, labelDot, QuickReply } from "@/lib/inbox";
 

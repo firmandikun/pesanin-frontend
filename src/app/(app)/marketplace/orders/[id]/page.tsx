@@ -2,11 +2,11 @@
 import { ArrowLeft, ClipboardList, Hash, Loader2, MapPin, Megaphone, PackageCheck, PackageX, Receipt, RotateCcw, Truck, User, Wallet } from "lucide-react";
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { PageHead } from "@/components/kit";
-import { CancelStockDialog, ReturnDialog, SellerNote } from "@/components/marketplace/AfterSales";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { PageHead } from "@/components/organisms/features/kit";
+import { CancelStockDialog, ReturnDialog, SellerNote } from "@/components/organisms/features/marketplace/AfterSales";
 import { cleanCourier } from "@/lib/courier";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 import { api, ApiError, rupiah, type Order } from "@/lib/api";
 
 type Detail = {

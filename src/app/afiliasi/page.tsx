@@ -1,8 +1,8 @@
 import { ArrowRight, BadgePercent, CheckCircle2, Link2, MessageCircle, Repeat, UserPlus, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SitePage } from "@/components/marketing/SiteChrome";
-import { WaLink } from "@/components/marketing/Contact";
+import { SitePage } from "@/components/organisms/features/marketing/SiteChrome";
+import { WaLink } from "@/components/organisms/features/marketing/Contact";
 
 export const metadata: Metadata = { title: "Program Afiliasi · Pesanin", description: "Ajak seller memakai Pesanin dan dapatkan komisi berulang dari setiap langganan." };
 

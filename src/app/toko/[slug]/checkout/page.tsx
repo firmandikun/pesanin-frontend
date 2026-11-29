@@ -3,13 +3,13 @@ import { ArrowLeft, CheckCircle2, Loader2, MessageCircle, Minus, Plus, ShoppingB
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useRef, useState } from "react";
-import { mergePixels, PixelScripts } from "@/components/PixelScripts";
-import { RegionSelect } from "@/components/RegionSelect";
-import { ShippingOptions } from "@/components/ShippingOptions";
+import { mergePixels, PixelScripts } from "@/components/templates/PixelScripts";
+import { RegionSelect } from "@/components/molecules/RegionSelect";
+import { ShippingOptions } from "@/components/molecules/ShippingOptions";
 import { api, ApiError, PAYMENT_LABEL, Rate, Region, rupiah } from "@/lib/api";
 import { getAttribution, getMetaIds } from "@/lib/attribution";
 import { Buyer, buyerHeaders, buyerToken, fontsHref, PublicStore, setBuyerToken, themeVars, unitPrice, useCart } from "@/lib/store";
-import { BankLogo, EPAYMENT_CHANNELS } from "@/components/product-editor/Step2Panels";
+import { BankLogo, EPAYMENT_CHANNELS } from "@/components/organisms/features/product-editor/Step2Panels";
 
 type Line = { product_id: number; name: string; variant: string | null; qty: number; price: number; image: string | null };
 type Quote = {

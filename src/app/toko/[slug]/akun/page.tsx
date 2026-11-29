@@ -3,8 +3,8 @@ import { ArrowLeft, CheckCircle2, ImagePlus, Loader2, LogOut, Mail, MessageCircl
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
-import { StoreShell, storeCtx } from "@/components/store/Storefront";
-import { useStoreData } from "@/components/store/useStoreData";
+import { StoreShell, storeCtx } from "@/components/organisms/features/store/Storefront";
+import { useStoreData } from "@/components/organisms/features/store/useStoreData";
 import { api, ApiError, PAYMENT_LABEL, rupiah, SHIPPING_LABEL } from "@/lib/api";
 import { Buyer, buyerHeaders, buyerToken, setBuyerToken, StoreProduct, unitPrice, useCart } from "@/lib/store";
 

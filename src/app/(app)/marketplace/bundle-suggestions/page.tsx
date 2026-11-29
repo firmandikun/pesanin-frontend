@@ -1,10 +1,10 @@
 "use client";
 import { Gift, Info, Layers, Loader2, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { showAlert } from "@/components/Dialogs";
-import { PageHead, Panel } from "@/components/kit";
-import { PromoForm, type PickItem } from "@/components/marketplace/PromoForms";
-import { Select } from "@/components/Select";
+import { showAlert } from "@/components/molecules/Dialogs";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { PromoForm, type PickItem } from "@/components/organisms/features/marketplace/PromoForms";
+import { Select } from "@/components/atoms/Select";
 import { api, rupiah } from "@/lib/api";
 
 type Item = { item_id: number; name: string; image: string | null; orders: number; price: number; price_max: number; models: { model_id: number; name: string | null; price: number; stock: number }[] };

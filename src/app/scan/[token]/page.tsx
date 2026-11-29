@@ -2,9 +2,9 @@
 import type { IScannerControls } from "@zxing/browser";
 import { Camera, CheckCircle2, Keyboard, Loader2, PackageCheck, Undo2 } from "lucide-react";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm } from "@/components/molecules/Dialogs";
 import { api, ApiError } from "@/lib/api";
-import { CheckToggle, PackPanel, useCheckToggle, usePackCheck } from "@/components/scanout/PackCheck";
+import { CheckToggle, PackPanel, useCheckToggle, usePackCheck } from "@/components/organisms/features/scanout/PackCheck";
 import { feedback, scanTime, STATUS_STYLE, type Parcel, type ScanPayload, type ScanResult, type Summary } from "@/lib/scanOut";
 
 /**

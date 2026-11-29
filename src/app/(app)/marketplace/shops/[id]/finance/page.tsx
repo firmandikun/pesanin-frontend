@@ -3,9 +3,9 @@
 import { AlertTriangle, Download, Store } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { DateRangePicker, todayRange } from "@/components/DatePicker";
-import { PageHead, Panel } from "@/components/kit";
-import { ShopWorkspaceNav } from "@/components/marketplace/ShopWorkspaceNav";
+import { DateRangePicker, todayRange } from "@/components/molecules/DatePicker";
+import { PageHead, Panel } from "@/components/organisms/features/kit";
+import { ShopWorkspaceNav } from "@/components/organisms/features/marketplace/ShopWorkspaceNav";
 import { api, isoDate, rupiah } from "@/lib/api";
 
 type Shop = { id: number; shop_name: string; shop_id: number; region: string };

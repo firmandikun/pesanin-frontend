@@ -5,16 +5,16 @@ import {
   AlertTriangle, Calculator, Check, CheckCircle2, ChevronDown, ChevronUp,
   Archive, BarChart3, Eye, Hash, ExternalLink, Loader2, Package, Pencil, Plus, RefreshCcw, Rocket, Search, Tag, X,
 } from "lucide-react";
-import { addToBoost, BoostPanel, PriceDialog, SkuDialog, StatLine, TextDialog, type ItemStat } from "@/components/marketplace/ProductTools";
-import { BulkCostDialog } from "@/components/marketplace/BulkCostDialog";
-import { ItemPromotionsDialog, VariationsDialog } from "@/components/marketplace/ProductVariations";
+import { addToBoost, BoostPanel, PriceDialog, SkuDialog, StatLine, TextDialog, type ItemStat } from "@/components/organisms/features/marketplace/ProductTools";
+import { BulkCostDialog } from "@/components/organisms/features/marketplace/BulkCostDialog";
+import { ItemPromotionsDialog, VariationsDialog } from "@/components/organisms/features/marketplace/ProductVariations";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { Pager, PageHead, Panel } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { Pager, PageHead, Panel } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, Paginated, rupiah } from "@/lib/api";
-import { askConfirm, showAlert } from "@/components/Dialogs";
+import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
 
 type Listing = {
   id: number; marketplace_shop_id: number; item_id: number; model_id: number; name: string; model_name: string | null; sku: string | null; item_sku: string | null;
@@ -367,7 +367,6 @@ function Products() {
         </div>
       )}
       {bulk && <BulkCostDialog onlyEmptyFirst={sp.get("cost") === "empty"} onClose={() => setBulk(false)} onSaved={(m) => { setBulk(false); setNotice(m); load(); }} />}
-
       <Panel className="overflow-hidden p-0">
         {/* Top Status Tabs (Semua / Live / Perlu Tindakan / Sedang Ditinjau Shopee / Belum Ditampilkan) */}
         <div className="flex gap-1 overflow-x-auto border-b border-slate-200/80 bg-white px-5">
@@ -379,9 +378,8 @@ function Products() {
                 key={t.key || "all"}
                 type="button"
                 onClick={() => { setStatusTab(t.key); setPage(1); }}
-                className={`relative whitespace-nowrap px-4 py-3.5 text-sm transition ${
-                  active ? "font-semibold text-[#ee4d2d]" : "text-slate-600 hover:text-[#ee4d2d]"
-                }`}
+                className={`relative whitespace-nowrap px-4 py-3.5 text-sm transition ${active ? "font-semibold text-[#ee4d2d]" : "text-slate-600 hover:text-[#ee4d2d]"
+                  }`}
               >
                 {t.label}{count !== undefined ? ` (${count})` : ""}
                 {active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#ee4d2d]" />}
@@ -426,9 +424,8 @@ function Products() {
                 key={st.id}
                 type="button"
                 onClick={() => pickSubTab(st.id)}
-                className={`relative flex items-center gap-1.5 whitespace-nowrap px-3.5 py-3 text-[13px] transition ${
-                  active ? "font-semibold text-[#ee4d2d]" : "text-slate-600 hover:text-[#ee4d2d]"
-                }`}
+                className={`relative flex items-center gap-1.5 whitespace-nowrap px-3.5 py-3 text-[13px] transition ${active ? "font-semibold text-[#ee4d2d]" : "text-slate-600 hover:text-[#ee4d2d]"
+                  }`}
               >
                 <span>{st.label}{st.count !== null ? ` (${st.count})` : ""}</span>
                 {st.dot && <span className="h-1.5 w-1.5 rounded-full bg-[#ee4d2d]" />}
@@ -712,8 +709,8 @@ function Products() {
                   {filters.stock === "out"
                     ? "Tidak ada produk yang stoknya habis."
                     : filters.search || filters.shop_id || filters.cost || filters.stock || statusTab
-                    ? "Tidak ada produk yang cocok dengan filter."
-                    : "Belum ada produk Shopee. Hubungkan toko lalu klik Sinkronkan Produk."}
+                      ? "Tidak ada produk yang cocok dengan filter."
+                      : "Belum ada produk Shopee. Hubungkan toko lalu klik Sinkronkan Produk."}
                 </p>
               </div>
             )}

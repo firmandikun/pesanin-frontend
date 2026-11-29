@@ -3,10 +3,10 @@ import { CheckCircle2, ChevronRight, Circle, Film, FolderTree, ImagePlus, Loader
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { ShopeeMark } from "@/components/ChannelBadge";
-import { DateTimePicker } from "@/components/DatePicker";
-import { Dialog, PageHead, Panel, Toggle } from "@/components/kit";
-import { Select } from "@/components/Select";
+import { ShopeeMark } from "@/components/atoms/ChannelBadge";
+import { DateTimePicker } from "@/components/molecules/DatePicker";
+import { Dialog, PageHead, Panel, Toggle } from "@/components/organisms/features/kit";
+import { Select } from "@/components/atoms/Select";
 import { api, ApiError, rupiah } from "@/lib/api";
 
 type Cat = { id: number; name: string; path: string };
