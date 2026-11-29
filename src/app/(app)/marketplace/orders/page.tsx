@@ -204,7 +204,7 @@ export default function ShopeeOrders() {
   const doneQ: Record<string, string> = tab === "done" && doneScope === "all" ? { done: "all" } : {};
   const listParams = base({ ...st, ...stockQ, ...doneQ, ...(kind ? { kind } : {}), sort: "created_at", dir, page: String(page), per_page: String(perPage), facets: "1" });
 
-  const { data: listRes } = useQuery({
+  const { data: listRes, isFetching: listFetching, isPlaceholderData: listStale } = useQuery({
     queryKey: ["marketplace-orders", "list", listParams],
     queryFn: () => api<ListRes>(`/orders?${listParams}`),
     placeholderData: keepPreviousData,
@@ -223,7 +223,7 @@ export default function ShopeeOrders() {
   }, [listParams]);
 
   const returnsParams = new URLSearchParams({ ...(shopId ? { shop_id: shopId } : {}), ...(filters.search ? { search: filters.search } : {}), page: String(page), per_page: String(perPage) }).toString();
-  const { data: returns = null } = useQuery({
+  const { data: returns = null, isFetching: retFetching, isPlaceholderData: retStale } = useQuery({
     queryKey: ["marketplace-orders", "returns", returnsParams],
     queryFn: () => api<Paginated<ReturnReq>>(`/marketplace/returns?${returnsParams}`),
     enabled: showingReturns,
@@ -534,10 +534,17 @@ export default function ShopeeOrders() {
           </div>
         </div>
 
-        {showingReturns ? <ReturnsList data={returns} onPage={setPage} perPage={perPage} onPerPage={setPerPage} showShop={!shopId} onOpen={setRetOpen} onOrder={(oid) => router.push(`/marketplace/orders/${oid}`)} /> : (<>
+        {showingReturns ? <ReturnsList data={returns} fetching={retFetching} stale={retStale} onPage={setPage} perPage={perPage} onPerPage={setPerPage} showShop={!shopId} onOpen={setRetOpen} onOrder={(oid) => router.push(`/marketplace/orders/${oid}`)} /> : (<>
         {/* Result count, sort, mass actions */}
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-bold text-navy">{data ? `${total.toLocaleString("id-ID")} Pesanan` : "Memuat…"}</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-navy">
+            {data ? `${total.toLocaleString("id-ID")} Pesanan` : "Memuat…"}
+            {listFetching && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-600">
+                <Loader2 size={12} className="animate-spin" />Memuat…
+              </span>
+            )}
+          </h2>
           <button onClick={() => { setDir(dir === "desc" ? "asc" : "desc"); setPage(1); }} className="ml-auto flex items-center gap-1.5 text-sm text-slate-600 hover:text-navy">
             <ArrowDownUp size={15} />Urutkan: Tanggal pesanan ({dir === "desc" ? "terbaru ke terlama" : "terlama ke terbaru"})
           </button>
@@ -574,7 +581,7 @@ export default function ShopeeOrders() {
               </span><span>Dibayar Pembeli</span><span>Status · Batas Waktu Pengiriman</span><span>Jasa Kirim</span><span>Aksi</span>
             </div>
 
-            <div className="mt-3 space-y-3">
+            <div className={`mt-3 space-y-3 transition-opacity ${listFetching && listStale ? "pointer-events-none opacity-50" : ""}`}>
               {page === 1 && bookings.map((b) => {
                 const selectable = needsShipBk(b) || canPrintBk(b);
                 return (
@@ -715,17 +722,24 @@ export default function ShopeeOrders() {
 }
 
 /** Pengembalian Barang/Dana: return / refund requests, laid out like Seller Centre's list. */
-function ReturnsList({ data, onPage, perPage, onPerPage, showShop, onOpen, onOrder }: { data: Paginated<ReturnReq> | null; onPage: (p: number) => void; perPage: number; onPerPage: (n: number) => void; showShop: boolean; onOpen: (id: number) => void; onOrder: (orderId: number) => void }) {
+function ReturnsList({ data, fetching, stale, onPage, perPage, onPerPage, showShop, onOpen, onOrder }: { data: Paginated<ReturnReq> | null; fetching?: boolean; stale?: boolean; onPage: (p: number) => void; perPage: number; onPerPage: (n: number) => void; showShop: boolean; onOpen: (id: number) => void; onOrder: (orderId: number) => void }) {
   const cols = "grid grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-4";
   return (
     <>
-      <h2 className="mt-6 text-lg font-bold text-navy">{data ? `${data.total.toLocaleString("id-ID")} Pengajuan` : "Memuat…"}</h2>
+      <h2 className="mt-6 flex items-center gap-2 text-lg font-bold text-navy">
+        {data ? `${data.total.toLocaleString("id-ID")} Pengajuan` : "Memuat…"}
+        {fetching && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-600">
+            <Loader2 size={12} className="animate-spin" />Memuat…
+          </span>
+        )}
+      </h2>
       <div className="mt-3 overflow-x-auto">
         <div className="min-w-[960px]">
           <div className={`${cols} rounded-t-lg bg-slate-50 px-4 py-3 text-[13px] font-medium text-slate-500`}>
             <span>Produk</span><span>Jumlah Pengembalian Dana</span><span>Alasan Pengajuan</span><span>Status Pengajuan</span><span>Aksi</span>
           </div>
-          <div className="mt-3 space-y-3">
+          <div className={`mt-3 space-y-3 transition-opacity ${fetching && stale ? "pointer-events-none opacity-50" : ""}`}>
             {(data?.data ?? []).map((r) => {
               const [label, tone] = RETURN_STATUS[r.status] ?? [r.status, "text-slate-600"];
               const open = r.status === "REQUESTED" || r.status === "PROCESSING";

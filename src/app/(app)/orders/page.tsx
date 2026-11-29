@@ -1,6 +1,6 @@
 "use client";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, BadgeCheck, Ban, BarChart3, CheckCircle2, Headset, CircleDollarSign, Download, Info, Mail, MessageCircle, MonitorDown, Package, PackageSearch, Plus, Printer, Receipt, Search, ShoppingBag, Trash2, Truck } from "lucide-react";
+import { Archive, ArchiveRestore, BadgeCheck, Ban, BarChart3, CheckCircle2, Headset, CircleDollarSign, Download, Info, Loader2, Mail, MessageCircle, MonitorDown, Package, PackageSearch, Plus, Printer, Receipt, Search, ShoppingBag, Trash2, Truck } from "lucide-react";
 import Link from "next/link";
 import { ChannelBadge, ShopeeMark } from "@/components/ChannelBadge";
 import { TRAFFIC, trafficOf } from "@/lib/traffic";
@@ -96,7 +96,7 @@ function Orders() {
 
   const queryString = new URLSearchParams({ view, type, ...filters, search: debouncedSearch, page: String(page), per_page: String(perPage) }).toString();
   const query = useCallback(() => queryString, [queryString]);
-  const { data = null } = useQuery({
+  const { data = null, isFetching: ordersFetching, isPlaceholderData: ordersStale } = useQuery({
     queryKey: ["orders", "web", queryString],
     queryFn: () => api<{ orders: Paginated<Order>; stats: any }>(`/orders?${queryString}`),
     placeholderData: keepPreviousData,
@@ -262,7 +262,14 @@ function Orders() {
               <label className="flex items-center gap-1.5 text-sm font-medium text-slate-600"><input type="checkbox" className="accent-brand-600" checked={!!filters.duplicates} onChange={(e) => f("duplicates", e.target.checked ? "1" : "")} />Cek Duplikasi</label>
             </>
           )}
-          <button className="btn-outline ml-auto" onClick={() => download(`/orders/export?${query()}`, "orders.csv")}><Download size={16} />Export</button>
+          <div className="ml-auto flex items-center gap-2">
+            {ordersFetching && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-600">
+                <Loader2 size={12} className="animate-spin" />Memuat…
+              </span>
+            )}
+            <button className="btn-outline" onClick={() => download(`/orders/export?${query()}`, "orders.csv")}><Download size={16} />Export</button>
+          </div>
         </div>
 
         {selected.length > 0 && (
@@ -300,7 +307,7 @@ function Orders() {
                 <th className={`${actionCell} bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500`}>Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className={`divide-y divide-slate-100 transition-opacity ${ordersFetching && ordersStale ? "pointer-events-none opacity-50" : ""}`}>
               {data?.orders.data.map((o) => (
                 <tr key={o.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setDetail(o)}>
                   <td className="td" onClick={(e) => e.stopPropagation()}>
