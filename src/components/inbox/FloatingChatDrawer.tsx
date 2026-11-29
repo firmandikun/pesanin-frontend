@@ -8,7 +8,7 @@ import { CHAT_EVENT, NotificationBell } from "@/components/NotificationBell";
 import { api, ApiError, rupiah } from "@/lib/api";
 import { realtimeLive } from "@/lib/realtime";
 
-type Channel = "shopee" | "facebook" | "instagram" | "whatsapp";
+type Channel = "shopee" | "facebook" | "instagram" | "whatsapp" | "store";
 type Conv = {
   channel: Channel;
   source_id: number | string;
@@ -22,6 +22,8 @@ type Conv = {
   last_from_me: boolean;
   at: string | null;
 };
+/** Toko Online: the product the buyer asked about from its page. */
+type MsgProduct = { slug: string; name: string; variant: string | null; price: number; image: string | null; url?: string };
 type MsgOrder = { sn: string; id: number | null; status: string | null; total: number | null; name: string | null; image: string | null; count: number | null };
 type Msg = {
   id: string;
@@ -30,6 +32,7 @@ type Msg = {
   text: string;
   image?: string | null;
   images?: string[] | null;
+  product?: MsgProduct | null;
   video?: string | null;
   link?: string | null;
   at: string | null;
@@ -155,13 +158,13 @@ export function FloatingChatDrawer() {
   };
 
   const sendImage = async (file?: File | null) => {
-    if (!file || !active || active.channel !== "shopee" || busy) return;
+    if (!file || !active || !["shopee", "store"].includes(active.channel) || busy) return;
     setBusy(true); setErr("");
     try {
       const fd = new FormData();
       fd.append("to_id", String(active.to_id));
-      fd.append("image", file);
-      const r = await api<{ message: Msg }>(`/chat/shopee/${active.source_id}/image`, { method: "POST", body: fd });
+      fd.append(active.channel === "store" ? "file" : "image", file);
+      const r = await api<{ message: Msg }>(`/chat/${active.channel}/${active.source_id}/image`, { method: "POST", body: fd });
       setMsgs((m) => [...(m ?? []), r.message]);
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "Gagal mengirim gambar");
@@ -201,7 +204,7 @@ export function FloatingChatDrawer() {
             ) : !msgs.length ? (
               <p className="py-12 text-center text-xs text-slate-400">Belum ada pesan yang bisa ditampilkan.</p>
             ) : (
-              msgs.filter((m) => m.text || m.image || m.video || m.order).map((m) => m.system ? (
+              msgs.filter((m) => m.text || m.image || m.video || m.order || m.product).map((m) => m.system ? (
                 <div key={m.id} className="flex flex-col items-center gap-1">
                   {m.order && <MiniOrderCard o={m.order} />}
                   {m.image && <a href={m.image} target="_blank" rel="noreferrer"><img src={m.image} alt="" className="max-h-44 rounded-lg object-cover" /></a>}
@@ -211,6 +214,7 @@ export function FloatingChatDrawer() {
                 <div key={m.id} className={`flex flex-col ${m.from_me ? "items-end" : "items-start"}`}>
                   <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${m.from_me ? "rounded-br-sm bg-[#ee4d2d] text-white" : "rounded-bl-sm bg-white text-slate-700 ring-1 ring-slate-200/70"}`}>
                     {m.order && <MiniOrderCard o={m.order} fromMe={m.from_me} />}
+                    {m.product && <MiniProductCard p={m.product} fromMe={m.from_me} />}
                     {m.video ? (
                       <div className="mb-1 space-y-1">
                         <video src={m.video} poster={m.image ?? undefined} controls preload="metadata" playsInline className="max-h-56 w-56 rounded-lg bg-black" />
@@ -235,7 +239,7 @@ export function FloatingChatDrawer() {
 
           {err && <p className="border-t border-rose-100 bg-rose-50 px-3 py-1.5 text-[11px] text-rose-700">{err}</p>}
           <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-center gap-1.5 border-t border-slate-100 bg-white p-2.5">
-            {active.channel === "shopee" && (
+            {(active.channel === "shopee" || active.channel === "store") && (
               <>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={(e) => sendImage(e.target.files?.[0])} />
                 <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-[#ee4d2d] disabled:opacity-40" title="Kirim gambar"><ImagePlus size={16} /></button>
@@ -346,5 +350,19 @@ function MiniOrderCard({ o, fromMe = false }: { o: MsgOrder; fromMe?: boolean })
         </p>
       </div>
     </Link>
+  );
+}
+
+function MiniProductCard({ p, fromMe = false }: { p: MsgProduct; fromMe?: boolean }) {
+  return (
+    <a href={p.url} target="_blank" rel="noreferrer"
+      className={`mb-1.5 flex items-center gap-2 rounded-xl p-2 text-left ring-1 ${fromMe ? "bg-white/15 text-white ring-white/25" : "bg-slate-50 text-slate-700 ring-slate-200 hover:bg-slate-100"}`}>
+      {p.image ? <img src={p.image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : <span className="h-10 w-10 shrink-0 rounded-lg bg-slate-200" />}
+      <div className="min-w-0 flex-1">
+        <p className={`text-[10px] font-semibold ${fromMe ? "text-white/80" : "text-violet-700"}`}>Tanya produk</p>
+        <p className="truncate text-[11px] font-semibold">{p.name}</p>
+        <p className={`text-[10px] ${fromMe ? "text-white/80" : "text-slate-500"}`}>{p.variant ? `${p.variant} · ` : ""}{rupiah(p.price)}</p>
+      </div>
+    </a>
   );
 }
