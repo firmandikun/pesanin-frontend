@@ -1,5 +1,5 @@
 "use client";
-import { ORDERS_EVENT } from "@/components/NotificationBell";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, BadgeCheck, Ban, BarChart3, CheckCircle2, Headset, CircleDollarSign, Download, Info, Mail, MessageCircle, MonitorDown, Package, PackageSearch, Plus, Printer, Receipt, Search, ShoppingBag, Trash2, Truck } from "lucide-react";
 import Link from "next/link";
 import { ChannelBadge, ShopeeMark } from "@/components/ChannelBadge";
@@ -72,10 +72,11 @@ function Orders() {
     channel: sp.get("channel") ?? "", marketplace_shop_id: "", traffic: "",
     ...todayRange(),
   });
+  const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
-  const [data, setData] = useState<{ orders: Paginated<Order>; stats: any } | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [debouncedSearch, setDebouncedSearch] = useState(filters.search);
+  useEffect(() => { const t = setTimeout(() => setDebouncedSearch(filters.search), 250); return () => clearTimeout(t); }, [filters.search]);
   const [selected, setSelected] = useState<number[]>([]);
   const [detail, setDetail] = useState<Order | null>(null);
   const [track, setTrack] = useState<Order | null>(null);
@@ -83,13 +84,40 @@ function Orders() {
   const [shipping, setShipping] = useState<number[]>([]);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState("");
-  const [staff, setStaff] = useState<CsOption[]>([]);
   const [csReport, setCsReport] = useState(false);
   const [fuQueue, setFuQueue] = useState(false);
-  useEffect(() => { api<{ data: CsOption[] }>("/r/staff?per_page=100").then((r) => setStaff(r.data ?? [])).catch(() => {}); }, []);
 
-  const query = useCallback(() => new URLSearchParams({ view, type, ...filters, page: String(page), per_page: String(perPage) }).toString(), [view, type, filters, page, perPage]);
-  const load = useCallback(() => { api(`/orders?${query()}`).then(setData); setSelected([]); }, [query]);
+  const { data: staffRes } = useQuery({
+    queryKey: ["staff-options"],
+    queryFn: () => api<{ data: CsOption[] }>("/r/staff?per_page=100").catch(() => ({ data: [] as CsOption[] })),
+    staleTime: 5 * 60_000,
+  });
+  const staff = staffRes?.data ?? [];
+
+  const queryString = new URLSearchParams({ view, type, ...filters, search: debouncedSearch, page: String(page), per_page: String(perPage) }).toString();
+  const query = useCallback(() => queryString, [queryString]);
+  const { data = null } = useQuery({
+    queryKey: ["orders", "web", queryString],
+    queryFn: () => api<{ orders: Paginated<Order>; stats: any }>(`/orders?${queryString}`),
+    placeholderData: keepPreviousData,
+  });
+  useEffect(() => { setSelected([]); }, [queryString]);
+  const load = useCallback(() => { qc.invalidateQueries({ queryKey: ["orders"] }); setSelected([]); }, [qc]);
+
+  const { data: productsRes } = useQuery({
+    queryKey: ["products", "select", type],
+    queryFn: () => api(`/products?per_page=100&type=${type}`),
+    staleTime: 5 * 60_000,
+  });
+  const products: Product[] = productsRes?.products?.data ?? [];
+
+  const { data: integrationsRes } = useQuery({
+    queryKey: ["integrations"],
+    queryFn: () => api<any>("/integrations").catch(() => ({})),
+    staleTime: 5 * 60_000,
+  });
+  const booking = !!(integrationsRes?.kiriminaja ?? integrationsRes?.rajaongkir)?.settings?.delivery?.enabled;
+
   // "Cek resi": ask KiriminAja's tracking now instead of waiting for the webhook / the 10-minute check.
   const [checking, setChecking] = useState<number | null>(null);
   const checkResi = async (o: Order) => {
@@ -100,9 +128,6 @@ function Orders() {
       else showAlert("Resi belum diterbitkan kurir. Biasanya beberapa menit setelah pesan kurir (di sandbox, setelah status disimulasikan). Pesanin juga mengecek otomatis tiap 10 menit.", "Belum ada resi");
     } catch (e) { showAlert(e instanceof ApiError ? e.message : "Gagal mengecek resi", "Gagal"); } finally { setChecking(null); }
   };
-  useEffect(() => { window.addEventListener(ORDERS_EVENT, load); return () => window.removeEventListener(ORDERS_EVENT, load); }, [load]);
-  const [booking, setBooking] = useState(false);
-  useEffect(() => { api("/integrations").then((d) => setBooking(!!(d.kiriminaja ?? d.rajaongkir)?.settings?.delivery?.enabled)).catch(() => {}); }, []);
   /** "Pesan kurir": KiriminAja books the courier pickup and returns the real waybill. */
   async function bookCourier(ids: number[], extra?: BookExtra) {
     setShipping(ids); setNotice("");
@@ -114,7 +139,7 @@ function Orders() {
     } catch (e) { setNotice(e instanceof ApiError ? e.message : "Gagal memesan kurir"); }
     finally { setShipping([]); }
   }
-  /** After handing the parcel to the courier: save the waybill, it is then tracked through RajaOngkir. */
+  /** After handing the parcel to the courier: save the waybill, it is then tracked through KiriminAja. */
   async function inputResi(o: Order) {
     const resi = (await askText(`Nomor resi ${o.code}`, o.tracking_number ?? "", `Kurir: ${o.courier ?? "-"}${o.courier_service ? ` ${o.courier_service}` : ""}. Isi setelah paket diserahkan ke kurir.`))?.trim();
     if (!resi) return;
@@ -126,8 +151,6 @@ function Orders() {
     } catch (e) { setNotice(e instanceof ApiError ? e.message : "Gagal menyimpan resi"); }
     finally { setShipping([]); }
   }
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
-  useEffect(() => { api(`/products?per_page=100&type=${type}`).then((d) => setProducts(d.products.data)); }, [type]);
   useEffect(() => { setPage(1); }, [view]);
 
   const f = (k: keyof typeof filters, v: string) => { setFilters({ ...filters, [k]: v }); setPage(1); };

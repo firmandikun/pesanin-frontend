@@ -1,5 +1,5 @@
 "use client";
-import { ORDERS_EVENT } from "@/components/NotificationBell";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownUp, CheckCircle2, FileText, Info, Loader2, MessageSquare, PackageCheck, PackageSearch, PackageX, Printer, RefreshCcw, Search, StickyNote, Store, Truck, XCircle } from "lucide-react";
 import { CancelStockDialog, ReturnDialog, SellerNote } from "@/components/marketplace/AfterSales";
 import { askConfirm } from "@/components/Dialogs";
@@ -135,6 +135,7 @@ function ActionLink({ children, onClick, busy, disabled, icon: Icon, tone = "sky
 }
 
 export default function ShopeeOrders() {
+  const qc = useQueryClient();
   const [tab, setTab] = useState("perlu_kirim");
   const [sub, setSub] = useState("perlu_kirim");
   const [kind, setKind] = useState<"" | "order" | "kilat">("");
@@ -145,23 +146,14 @@ export default function ShopeeOrders() {
   const [dir, setDir] = useState<"desc" | "asc">("desc");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
-  const [data, setData] = useState<Paginated<Order> | null>(null);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const [split, setSplit] = useState({ order: 0, kilat: 0 });
   // Dikirim → "Dikirim Dari": seller's own stock vs Pengiriman Kilat stock.
   const [stock, setStock] = useState<"" | "seller" | "kilat">("");
   const [doneScope, setDoneScope] = useState<"today" | "all">("today");
-  const [stockCounts, setStockCounts] = useState({ seller: 0, kilat: 0 });
-  // Perlu Dikirim → Status Pesanan counts (Semua / Perlu diproses / Telah diproses), for the chosen order type.
-  const [subCounts, setSubCounts] = useState<Record<string, number>>({});
   // Pengembalian/Pembatalan sub-tab.
   const [retTab, setRetTab] = useState<"returns" | "pembatalan">("returns");
   const [cancelSub, setCancelSub] = useState<"" | "in_cancel" | "cancelled">("");
-  const [returns, setReturns] = useState<Paginated<ReturnReq> | null>(null);
-  const [attention, setAttention] = useState({ returns: 0, cancel_requests: 0 });
   const [couriers, setCouriers] = useState<string[]>([]);
-  const [shops, setShops] = useState<{ id: number; shop_name: string; status: string }[] | null>(null);
+  const [attention, setAttention] = useState({ returns: 0, cancel_requests: 0 });
   const [selected, setSelected] = useState<number[]>([]);
   const [selectedBk, setSelectedBk] = useState<number[]>([]);
   const [notice, setNotice] = useState("");
@@ -207,58 +199,90 @@ export default function ShopeeOrders() {
     ...(filters.search ? { search: filters.search } : {}), ...(filters.courier ? { shopee_courier: filters.courier } : {}), ...(filters.printed ? { printed: filters.printed } : {}), ...extra,
   }).toString(), [shopId, filters]);
 
-  // Only the newest request may fill the list: switching tabs fast must not show an older tab's result.
-  const reqId = useRef(0);
+  const st: Record<string, string> = state ? { shopee_state: state } : {};
+  const stockQ: Record<string, string> = tab === "shipping" && kind === "order" && stock ? { stock } : {};
+  const doneQ: Record<string, string> = tab === "done" && doneScope === "all" ? { done: "all" } : {};
+  const listParams = base({ ...st, ...stockQ, ...doneQ, ...(kind ? { kind } : {}), sort: "created_at", dir, page: String(page), per_page: String(perPage), facets: "1" });
+
+  const { data: listRes } = useQuery({
+    queryKey: ["marketplace-orders", "list", listParams],
+    queryFn: () => api<ListRes>(`/orders?${listParams}`),
+    placeholderData: keepPreviousData,
+  });
+  const data = listRes?.orders ?? null;
+  const bookings = listRes?.bookings?.data ?? [];
+
+  useEffect(() => {
+    if (listRes?.couriers) setCouriers(listRes.couriers);
+    if (listRes?.attention) setAttention(listRes.attention);
+  }, [listRes]);
+
+  useEffect(() => {
+    setSelected([]);
+    setSelectedBk([]);
+  }, [listParams]);
+
+  const returnsParams = new URLSearchParams({ ...(shopId ? { shop_id: shopId } : {}), ...(filters.search ? { search: filters.search } : {}), page: String(page), per_page: String(perPage) }).toString();
+  const { data: returns = null } = useQuery({
+    queryKey: ["marketplace-orders", "returns", returnsParams],
+    queryFn: () => api<Paginated<ReturnReq>>(`/marketplace/returns?${returnsParams}`),
+    enabled: showingReturns,
+    placeholderData: keepPreviousData,
+  });
+
+  const baseKey = base({});
+  const { data: subCounts = {} } = useQuery({
+    queryKey: ["marketplace-orders", "sub-counts", baseKey, kind],
+    queryFn: async () => Object.fromEntries(await Promise.all(SUB.map(([k]) => api<ListRes>(`/orders?${base({ shopee_state: k, ...(kind ? { kind } : {}), per_page: "1" })}`)
+      .then((d) => [k, d.stats.total_orders + (d.bookings?.total ?? 0)] as const)))),
+    enabled: tab === "perlu_kirim",
+  });
+
+  const { data: stockCounts = { seller: 0, kilat: 0 } } = useQuery({
+    queryKey: ["marketplace-orders", "stock-counts", baseKey, state],
+    queryFn: async () => {
+      const [seller, kilat] = await Promise.all((["seller", "kilat"] as const).map((k) => api<ListRes>(`/orders?${base({ ...st, kind: "order", stock: k, per_page: "1" })}`).then((d) => d.stats.total_orders)));
+      return { seller, kilat };
+    },
+    enabled: tab === "shipping",
+  });
+
+  const { data: counts = {} } = useQuery({
+    queryKey: ["marketplace-orders", "tab-counts", baseKey],
+    queryFn: async () => Object.fromEntries(await Promise.all(TABS.filter((t) => t.count).map((t) => api<ListRes>(`/orders?${base({ shopee_state: t.key, per_page: "1" })}`)
+      .then((d) => [t.key, d.stats.total_orders + (d.bookings?.total ?? 0)] as const)))),
+  });
+
+  const splitState = tab === "perlu_kirim" ? "perlu_kirim" : state;
+  const { data: split = { order: 0, kilat: 0 } } = useQuery({
+    queryKey: ["marketplace-orders", "split", baseKey, splitState],
+    queryFn: () => api<ListRes>(`/orders?${base({ ...(splitState ? { shopee_state: splitState } : {}), per_page: "1" })}`)
+      .then((d) => ({ order: d.stats.total_orders, kilat: d.bookings?.total ?? 0 })),
+  });
+
   const load = useCallback((silent = false) => {
-    const id = ++reqId.current;
-    if (!silent) setData(null);
-    const st: Record<string, string> = state ? { shopee_state: state } : {};
-    const stockQ: Record<string, string> = tab === "shipping" && kind === "order" && stock ? { stock } : {};
-    const doneQ: Record<string, string> = tab === "done" && doneScope === "all" ? { done: "all" } : {};
-    if (showingReturns) {
-      if (!silent) setReturns(null);
-      api<Paginated<ReturnReq>>(`/marketplace/returns?${new URLSearchParams({ ...(shopId ? { shop_id: shopId } : {}), ...(filters.search ? { search: filters.search } : {}), page: String(page), per_page: String(perPage) })}`)
-        .then((r) => { if (id === reqId.current) setReturns(r); });
-    }
-    api<ListRes>(`/orders?${base({ ...st, ...stockQ, ...doneQ, ...(kind ? { kind } : {}), sort: "created_at", dir, page: String(page), per_page: String(perPage), facets: "1" })}`)
-      .then((d) => { if (id !== reqId.current) return; setData(d.orders); setBookings(d.bookings?.data ?? []); if (d.couriers) setCouriers(d.couriers); if (d.attention) setAttention(d.attention); });
-    if (tab === "perlu_kirim") {
-      Promise.all(SUB.map(([k]) => api<ListRes>(`/orders?${base({ shopee_state: k, ...(kind ? { kind } : {}), per_page: "1" })}`)
-        .then((d) => [k, d.stats.total_orders + (d.bookings?.total ?? 0)] as const)))
-        .then((r) => { if (id === reqId.current) setSubCounts(Object.fromEntries(r)); });
-    }
-    if (tab === "shipping") {
-      Promise.all((["seller", "kilat"] as const).map((k) => api<ListRes>(`/orders?${base({ ...st, kind: "order", stock: k, per_page: "1" })}`).then((d) => d.stats.total_orders)))
-        .then(([seller, kilat]) => { if (id === reqId.current) setStockCounts({ seller, kilat }); });
-    }
-    // Tab counts: orders + "Pengiriman Kilat" reservations, as Seller Centre counts them.
-    Promise.all(TABS.filter((t) => t.count).map((t) => api<ListRes>(`/orders?${base({ shopee_state: t.key, per_page: "1" })}`)
-      .then((d) => [t.key, d.stats.total_orders + (d.bookings?.total ?? 0)] as const)))
-      .then((r) => { if (id === reqId.current) setCounts(Object.fromEntries(r)); });
-    const splitState = tab === "perlu_kirim" ? "perlu_kirim" : state;
-    api<ListRes>(`/orders?${base({ ...(splitState ? { shopee_state: splitState } : {}), per_page: "1" })}`).then((d) => { if (id === reqId.current) setSplit({ order: d.stats.total_orders, kilat: d.bookings?.total ?? 0 }); });
+    qc.invalidateQueries({ queryKey: ["marketplace-orders"] });
     if (!silent) {
       setSelected([]);
       setSelectedBk([]);
     }
-  }, [base, state, kind, stock, doneScope, tab, showingReturns, shopId, filters.search, dir, page, perPage]);
-  const loadRef = useRef(load);
-  loadRef.current = load;
-  useEffect(() => { const t = setTimeout(() => load(false), 150); return () => clearTimeout(t); }, [load]);
+  }, [qc]);
+
+  const { data: shops = null } = useQuery<{ id: number; shop_name: string; status: string; is_demo?: boolean }[]>({
+    queryKey: ["marketplace-shops-active"],
+    queryFn: () => api("/marketplace/shops").then((d) => d.shops.filter((s: any) => s.status !== "disconnected")).catch(() => []),
+    staleTime: 5 * 60_000,
+  });
+
+  const syncedOnMount = useRef(false);
   useEffect(() => {
-    const onOrders = () => loadRef.current(true);
-    window.addEventListener(ORDERS_EVENT, onOrders);
-    return () => window.removeEventListener(ORDERS_EVENT, onOrders);
-  }, []);
-  useEffect(() => {
-    api("/marketplace/shops").then((d) => {
-      const active = d.shops.filter((s: any) => s.status !== "disconnected");
-      setShops(active);
-      // Fast background poll on page open so newly created Pengiriman Kilat reservations & orders appear without flashing the list
-      Promise.all(active.filter((s: any) => !s.is_demo).map((s: any) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "recent" } }).catch(() => null)))
-        .then((res) => { if (res.some((r: any) => (r?.result?.recent ?? 0) > 0)) loadRef.current(true); });
-    }).catch(() => setShops([]));
-  }, []);
+    if (!shops || syncedOnMount.current) return;
+    syncedOnMount.current = true;
+    const liveShops = shops.filter((s) => !s.is_demo);
+    if (!liveShops.length) return;
+    Promise.all(liveShops.map((s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "recent" } }).catch(() => null)))
+      .then((res) => { if (res.some((r: any) => (r?.result?.recent ?? 0) > 0)) qc.invalidateQueries({ queryKey: ["marketplace-orders"] }); });
+  }, [shops, qc]);
   const shopList = shops ?? [];
 
   const rows = data?.data ?? [];
