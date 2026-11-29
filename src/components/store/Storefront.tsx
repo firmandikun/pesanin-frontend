@@ -4,9 +4,9 @@ import {
   Store as StoreIcon, Tag, Ticket, Trash2, Truck, X, Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { PAYMENT_LABEL, rupiah } from "@/lib/api";
-import { CartLine, fontsHref, PublicStore, StoreProduct, StoreSection, themeVars, unitPrice, useCart } from "@/lib/store";
+import { CartLine, fontsHref, PublicStore, StoreProduct, StoreSection, StoreStyle, themeVars, unitPrice, useCart } from "@/lib/store";
 
 /* ── Shared bits ─────────────────────────────────────────────────────────────── */
 
@@ -30,9 +30,23 @@ const CSS = `
 .s-c-border{border:1px solid color-mix(in srgb,var(--s-text) 10%,transparent)}.s-c-shadow{box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px -10px rgba(0,0,0,.18)}
 .s-lift{transition:transform .15s,box-shadow .15s}.s-lift:hover{transform:translateY(-2px);box-shadow:0 10px 28px -12px rgba(0,0,0,.28)}
 .s-muted{color:color-mix(in srgb,var(--s-text) 55%,transparent)}.s-line{border-color:color-mix(in srgb,var(--s-text) 9%,transparent)}
-.s-noscroll{scrollbar-width:none}.s-noscroll::-webkit-scrollbar{display:none}`;
+.s-noscroll{scrollbar-width:none}.s-noscroll::-webkit-scrollbar{display:none}
+/* Butik: airy, no card chrome, square buttons, tracked headings */
+[data-store=butik] .s-btn,[data-store=butik] .s-out{border-radius:0;text-transform:uppercase;letter-spacing:.14em;font-size:.75rem}
+[data-store=butik] .s-c-border,[data-store=butik] .s-c-shadow{box-shadow:none;border:0}
+/* Modern: soft floating cards, pill buttons */
+[data-store=modern] .s-btn,[data-store=modern] .s-out{border-radius:999px}
+[data-store=modern] .s-pc{border-radius:20px;box-shadow:0 2px 6px rgba(0,0,0,.04),0 14px 34px -18px rgba(0,0,0,.28);border:0}
+/* Bold: heavy lines, offset shadows, uppercase */
+[data-store=bold] .s-h{text-transform:uppercase;letter-spacing:-.01em;font-weight:900}
+[data-store=bold] .s-btn{border-radius:0;text-transform:uppercase;font-weight:900;box-shadow:3px 3px 0 var(--s-text)}
+[data-store=bold] .s-out{border-radius:0;text-transform:uppercase;font-weight:900;border-width:2px}
+[data-store=bold] .s-pc{border:2px solid var(--s-text)!important;border-radius:0!important;box-shadow:4px 4px 0 var(--s-text)}
+[data-store=bold] .s-pc:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--s-text)}`;
 
-export type StoreCtx = { data: PublicStore; preview: boolean; href: (path?: string) => string; cardClass: string };
+const StoreStyleCtx = createContext<StoreStyle>("marketplace");
+
+export type StoreCtx = { data: PublicStore; preview: boolean; href: (path?: string) => string; cardClass: string; style: StoreStyle };
 
 export function storeCtx(data: PublicStore, preview: boolean): StoreCtx {
   const t = data.store.theme;
@@ -40,6 +54,7 @@ export function storeCtx(data: PublicStore, preview: boolean): StoreCtx {
     data, preview,
     href: (path = "") => `/toko/${data.store.slug}${path}${preview ? `${path.includes("?") ? "&" : "?"}preview=1` : ""}`,
     cardClass: t.card === "shadow" ? "s-c-shadow" : t.card === "border" ? "s-c-border" : "",
+    style: t.style ?? "marketplace",
   };
 }
 
@@ -64,7 +79,8 @@ export function StoreShell({ ctx, children, query = "", onSearch, cart, onChecko
   const submit = (e: React.FormEvent) => { e.preventDefault(); onSearch?.(q.trim()); };
 
   return (
-    <div style={{ ...themeVars(t), background: "var(--s-bg)", color: "var(--s-text)", fontFamily: "var(--s-font)" }} className="flex min-h-screen flex-col text-[15px]">
+    <StoreStyleCtx.Provider value={ctx.style}>
+    <div data-store={ctx.style} style={{ ...themeVars(t), background: "var(--s-bg)", color: "var(--s-text)", fontFamily: "var(--s-font)" }} className="flex min-h-screen flex-col text-[15px]">
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" href={fontsHref(t)} />
       <style>{CSS}</style>
@@ -73,33 +89,7 @@ export function StoreShell({ ctx, children, query = "", onSearch, cart, onChecko
           {announce.link ? <a href={announce.link} className="underline-offset-2 hover:underline">{announce.text}</a> : announce.text}
         </div>
       )}
-      <header className="s-card s-line sticky top-0 z-30 border-b">
-        <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-4 py-3 sm:gap-5">
-          <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">
-            {store.settings.logo ? <img src={store.settings.logo} alt="" className="h-10 w-10 rounded-full object-cover" /> : (
-              <span className="s-h flex h-10 w-10 items-center justify-center rounded-full text-base font-bold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>{store.name.slice(0, 1).toUpperCase()}</span>
-            )}
-            <span className="hidden min-w-0 sm:block">
-              <span className="s-h block max-w-[220px] truncate text-[17px] font-bold leading-tight">{store.name}</span>
-              {store.settings.tagline && <span className="s-muted block max-w-[220px] truncate text-xs">{store.settings.tagline}</span>}
-            </span>
-          </Link>
-          <form onSubmit={submit} className="s-line flex h-10 min-w-0 flex-1 items-center overflow-hidden rounded-lg border-2" style={{ borderColor: "var(--s-primary)" }}>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Cari di ${store.name}`} className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none" />
-            <button type="submit" className="flex h-full items-center px-4" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }} aria-label="Cari"><Search size={17} /></button>
-          </form>
-          <button onClick={() => setDrawer(true)} className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-black/5" aria-label="Keranjang">
-            <ShoppingCart size={22} />
-            {cart.count > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>{cart.count > 99 ? "99+" : cart.count}</span>}
-          </button>
-        </div>
-        {data.categories.length > 0 && (
-          <nav className="s-noscroll mx-auto flex max-w-[1200px] gap-5 overflow-x-auto px-4 pb-2.5 text-[13px]">
-            <Link href={href()} className="s-muted shrink-0 hover:opacity-100">Beranda</Link>
-            {data.categories.map((c) => <Link key={c} href={href(`?kategori=${encodeURIComponent(c)}`)} className="s-muted shrink-0 whitespace-nowrap hover:opacity-100">{c}</Link>)}
-          </nav>
-        )}
-      </header>
+      <StoreHeader ctx={ctx} q={q} setQ={setQ} submit={submit} count={cart.count} openCart={() => setDrawer(true)} />
 
       <main className="flex-1">{children}</main>
 
@@ -113,6 +103,96 @@ export function StoreShell({ ctx, children, query = "", onSearch, cart, onChecko
       )}
       {drawer && <CartDrawer ctx={ctx} cart={cart} onClose={() => setDrawer(false)} onCheckout={() => { setDrawer(false); onCheckout(); }} />}
     </div>
+    </StoreStyleCtx.Provider>
+  );
+}
+
+/** Header per style: marketplace (big search), butik (centered logo), modern (pill search), bold (black bar). */
+function StoreHeader({ ctx, q, setQ, submit, count, openCart }: { ctx: StoreCtx; q: string; setQ: (v: string) => void; submit: (e: React.FormEvent) => void; count: number; openCart: () => void }) {
+  const { data, href, style } = ctx;
+  const { store } = data;
+  const [searching, setSearching] = useState(false);
+  const logo = (size = "h-10 w-10", light = false) => store.settings.logo ? <img src={store.settings.logo} alt="" className={`${size} rounded-full object-cover`} /> : (
+    <span className={`s-h flex ${size} shrink-0 items-center justify-center rounded-full text-base font-bold`} style={{ background: light ? "var(--s-accent)" : "var(--s-primary)", color: light ? "var(--s-on-accent)" : "var(--s-on-primary)" }}>{store.name.slice(0, 1).toUpperCase()}</span>
+  );
+  const cartBtn = (light = false) => (
+    <button onClick={openCart} className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${light ? "hover:bg-white/10" : "hover:bg-black/5"}`} aria-label="Keranjang">
+      {style === "butik" ? <ShoppingBag size={21} /> : <ShoppingCart size={22} />}
+      {count > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold" style={{ background: light ? "var(--s-accent)" : "var(--s-primary)", color: light ? "var(--s-on-accent)" : "var(--s-on-primary)" }}>{count > 99 ? "99+" : count}</span>}
+    </button>
+  );
+  const cats = (cls: string, linkCls: string) => data.categories.length > 0 && (
+    <nav className={`s-noscroll mx-auto flex max-w-[1200px] overflow-x-auto px-4 ${cls}`}>
+      <Link href={href()} className={`shrink-0 ${linkCls}`}>Beranda</Link>
+      {data.categories.map((c) => <Link key={c} href={href(`?kategori=${encodeURIComponent(c)}`)} className={`shrink-0 whitespace-nowrap ${linkCls}`}>{c}</Link>)}
+    </nav>
+  );
+
+  if (style === "butik") return (
+    <header className="s-line sticky top-0 z-30 border-b" style={{ background: "color-mix(in srgb, var(--s-bg) 94%, transparent)", backdropFilter: "blur(8px)" }}>
+      <div className="mx-auto grid max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center px-4 py-4">
+        <button onClick={() => setSearching(!searching)} className="flex h-10 w-10 items-center justify-center" aria-label="Cari"><Search size={19} /></button>
+        <Link href={href()} className="flex min-w-0 flex-col items-center text-center">
+          <span className="s-h truncate text-xl font-semibold tracking-wide sm:text-2xl">{store.name}</span>
+          {store.settings.tagline && <span className="s-muted hidden text-[11px] uppercase tracking-[.2em] sm:block">{store.settings.tagline}</span>}
+        </Link>
+        <div className="flex justify-end">{cartBtn()}</div>
+      </div>
+      {(searching || q) && (
+        <form onSubmit={submit} className="mx-auto max-w-xl px-4 pb-3"><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari produk…" className="s-line w-full border-b bg-transparent py-2 text-center text-sm outline-none" /></form>
+      )}
+      {cats("justify-center gap-7 pb-3 text-[12px] uppercase tracking-[.16em]", "s-muted hover:opacity-100")}
+    </header>
+  );
+
+  if (style === "bold") return (
+    <header className="sticky top-0 z-30" style={{ background: "var(--s-text)", color: "#fff" }}>
+      <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-4 py-3 sm:gap-5">
+        <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">{logo("h-10 w-10", true)}<span className="s-h hidden max-w-[220px] truncate text-lg sm:block">{store.name}</span></Link>
+        <form onSubmit={submit} className="flex h-10 min-w-0 flex-1 items-center border-2 border-white/80 bg-white/5">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="CARI PRODUK" className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-bold uppercase tracking-wider text-white outline-none placeholder:text-white/50" />
+          <button type="submit" className="flex h-full items-center px-4" style={{ background: "var(--s-accent)", color: "var(--s-on-accent)" }} aria-label="Cari"><Search size={17} /></button>
+        </form>
+        {cartBtn(true)}
+      </div>
+      {cats("gap-6 pb-2.5 text-[12px] font-black uppercase tracking-wider", "opacity-70 hover:opacity-100")}
+    </header>
+  );
+
+  if (style === "modern") return (
+    <header className="sticky top-0 z-30 px-3 pt-3">
+      <div className="s-card mx-auto max-w-[1200px] rounded-[22px] shadow-[0_10px_30px_-18px_rgba(0,0,0,.35)]">
+        <div className="flex items-center gap-3 px-4 py-2.5 sm:gap-5">
+          <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">{logo()}<span className="s-h hidden max-w-[200px] truncate text-[17px] font-bold sm:block">{store.name}</span></Link>
+          <form onSubmit={submit} className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full px-4" style={{ background: "color-mix(in srgb, var(--s-primary) 7%, var(--s-bg))" }}>
+            <Search size={17} className="s-muted shrink-0" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mau cari apa hari ini?" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          </form>
+          {cartBtn()}
+        </div>
+        {cats("gap-2 pb-3 text-[13px]", "rounded-full border s-line px-3 py-1 hover:opacity-80")}
+      </div>
+    </header>
+  );
+
+  return (
+    <header className="s-card s-line sticky top-0 z-30 border-b">
+      <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-4 py-3 sm:gap-5">
+        <Link href={href()} className="flex min-w-0 shrink-0 items-center gap-2.5">
+          {logo()}
+          <span className="hidden min-w-0 sm:block">
+            <span className="s-h block max-w-[220px] truncate text-[17px] font-bold leading-tight">{store.name}</span>
+            {store.settings.tagline && <span className="s-muted block max-w-[220px] truncate text-xs">{store.settings.tagline}</span>}
+          </span>
+        </Link>
+        <form onSubmit={submit} className="s-line flex h-10 min-w-0 flex-1 items-center overflow-hidden rounded-lg border-2" style={{ borderColor: "var(--s-primary)" }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Cari di ${store.name}`} className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none" />
+          <button type="submit" className="flex h-full items-center px-4" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }} aria-label="Cari"><Search size={17} /></button>
+        </form>
+        {cartBtn()}
+      </div>
+      {cats("gap-5 pb-2.5 text-[13px]", "s-muted hover:opacity-100")}
+    </header>
   );
 }
 
@@ -126,7 +206,7 @@ function Footer({ ctx }: { ctx: StoreCtx }) {
     s.whatsapp && ["WhatsApp", waLink(s.whatsapp)],
   ].filter(Boolean) as [string, string][];
   return (
-    <footer className="s-card s-line mt-12 border-t">
+    <footer className={`s-line mt-12 border-t ${ctx.style === "bold" ? "" : "s-card"} ${ctx.style === "butik" ? "text-center" : ""}`} style={ctx.style === "bold" ? { background: ctx.data.store.theme.text, color: "#fff", ["--s-text" as string]: "#ffffff" } : undefined}>
       <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <p className="s-h text-base font-bold">{store.name}</p>
@@ -199,7 +279,21 @@ export function Storefront({ data, preview = false, onCheckout }: { data: Public
 const wrap = "mx-auto max-w-[1200px] px-4";
 
 function Heading({ title, right }: { title?: string; right?: React.ReactNode }) {
+  const style = useContext(StoreStyleCtx);
   if (!title && !right) return null;
+  if (style === "butik") return (
+    <div className="mb-6 text-center">
+      {title && <h2 className="s-h text-xl font-semibold uppercase tracking-[.18em] sm:text-2xl">{title}</h2>}
+      <span className="mx-auto mt-3 block h-px w-12" style={{ background: "var(--s-text)", opacity: 0.4 }} />
+      {right && <div className="mt-4 flex justify-center">{right}</div>}
+    </div>
+  );
+  if (style === "bold") return (
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      {title && <h2 className="s-h border-l-[6px] pl-3 text-2xl leading-none sm:text-3xl" style={{ borderColor: "var(--s-accent)" }}>{title}</h2>}
+      {right}
+    </div>
+  );
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
       {title && <h2 className="s-h text-lg font-bold sm:text-xl">{title}</h2>}
@@ -586,8 +680,36 @@ function Row({ ctx, products, flash }: { ctx: StoreCtx; products: StoreProduct[]
 export function ProductCard({ p, ctx, flash }: { p: StoreProduct; ctx: StoreCtx; flash?: boolean }) {
   const pct = off(p);
   const cod = ctx.data.payment_methods.includes("cod");
+  if (ctx.style === "butik") return (
+    <Link href={ctx.href(`/p/${p.slug}`)} className="group flex h-full flex-col text-center">
+      <div className="relative aspect-[4/5] w-full overflow-hidden bg-black/[.04]">
+        {p.images[0] ? <img src={p.images[0]} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" /> : <ShoppingBag className="absolute inset-0 m-auto opacity-15" size={40} />}
+        {pct > 0 && <span className="absolute left-0 top-3 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest" style={{ background: "var(--s-text)", color: "var(--s-bg)" }}>Sale</span>}
+        {!p.in_stock && <span className="absolute inset-x-0 bottom-0 bg-white/85 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-800">Habis</span>}
+      </div>
+      <p className="mt-3 line-clamp-2 px-1 text-[13.5px] leading-snug">{p.name}</p>
+      <p className="mt-1 text-sm font-semibold">{pct > 0 && <span className="s-muted mr-2 font-normal line-through">{rupiah(p.price)}</span>}{rupiah(p.selling_price)}</p>
+    </Link>
+  );
+  if (ctx.style === "modern") return (
+    <Link href={ctx.href(`/p/${p.slug}`)} className="s-card s-pc s-lift group flex h-full flex-col overflow-hidden p-2">
+      <div className="relative aspect-square w-full overflow-hidden rounded-[14px] bg-black/[.04]">
+        {p.images[0] ? <img src={p.images[0]} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" /> : <ShoppingBag className="absolute inset-0 m-auto opacity-15" size={40} />}
+        {pct > 0 && <span className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "var(--s-accent)", color: "var(--s-on-accent)" }}>-{pct}%</span>}
+        {!p.in_stock && <span className="absolute inset-0 flex items-center justify-center bg-black/40"><span className="rounded-full bg-black/70 px-3 py-1 text-xs font-semibold text-white">Stok habis</span></span>}
+      </div>
+      <div className="flex flex-1 flex-col px-1.5 pb-1 pt-2.5">
+        <p className="line-clamp-2 text-[13.5px] font-medium leading-snug">{p.name}</p>
+        <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+          <div><p className="text-[15px] font-bold" style={{ color: "var(--s-primary)" }}>{rupiah(p.selling_price)}</p>{pct > 0 && <p className="s-muted text-[11px] line-through">{rupiah(p.price)}</p>}</div>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition group-hover:scale-110" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}><Plus size={16} /></span>
+        </div>
+        {p.sold > 0 && <p className="s-muted mt-1 text-[11px]">{sold(p.sold)} terjual</p>}
+      </div>
+    </Link>
+  );
   return (
-    <Link href={ctx.href(`/p/${p.slug}`)} className={`s-card s-rs s-lift group flex h-full flex-col overflow-hidden ${ctx.cardClass}`}>
+    <Link href={ctx.href(`/p/${p.slug}`)} className={`s-card s-pc s-rs s-lift group flex h-full flex-col overflow-hidden ${ctx.cardClass}`}>
       <div className="relative aspect-square w-full overflow-hidden bg-black/[.04]">
         {p.images[0] ? <img src={p.images[0]} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" />
           : <ShoppingBag className="absolute inset-0 m-auto opacity-15" size={40} />}

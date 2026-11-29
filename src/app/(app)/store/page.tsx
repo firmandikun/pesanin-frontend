@@ -9,7 +9,7 @@ import { askConfirm, showAlert } from "@/components/Dialogs";
 import { PageHead, Panel } from "@/components/kit";
 import { Toggle } from "@/components/ui";
 import { api, API_URL, ApiError, getToken, PAYMENT_LABEL, rupiah } from "@/lib/api";
-import { SECTION_HINT, SECTION_LABEL, SectionItem, SectionType, Store, StoreSection, StoreTheme } from "@/lib/store";
+import { SECTION_HINT, SECTION_LABEL, SectionItem, SectionType, Store, STORE_STYLE_INFO, StoreSection, StoreStyle, StoreTheme } from "@/lib/store";
 
 type Template = { key: string; name: string; description: string; theme: StoreTheme };
 type SellerProduct = { id: number; name: string; image: string | null; category: string | null; price: number; sellable: boolean; reason: string | null };
@@ -141,7 +141,7 @@ export default function StorePage() {
                 </div>
               </div>
               <div className="flex items-start gap-3 p-4">
-                <div className="mr-auto"><p className="font-bold text-navy">{t.name}</p><p className="text-xs text-slate-500">{t.description}</p></div>
+                <div className="mr-auto"><p className="flex items-center gap-2 font-bold text-navy">{t.name}<span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{STORE_STYLE_INFO[t.theme.style ?? "marketplace"][0]}</span></p><p className="text-xs text-slate-500">{t.description}</p></div>
                 {creating === t.key ? <Loader2 size={18} className="animate-spin text-brand-600" /> : <Swatches t={t.theme} />}
               </div>
             </button>
@@ -199,6 +199,22 @@ export default function StorePage() {
                       <Swatches t={t.theme} /><span className="truncate">{t.name}</span>
                     </button>
                   ))}
+                </div>
+              </div>
+              <div>
+                <p className="mb-1 text-sm font-semibold text-slate-700">Gaya desain</p>
+                <p className="mb-2 text-xs text-slate-500">Mengubah bentuk header, kartu produk, judul, tombol, dan footer. Isi toko tetap.</p>
+                <div className="grid gap-1.5">
+                  {(Object.keys(STORE_STYLE_INFO) as StoreStyle[]).map((k) => {
+                    const on = (s.theme.style ?? "marketplace") === k;
+                    return (
+                      <button key={k} onClick={() => edit((x) => ({ ...x, theme: { ...x.theme, style: k } }))} className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-left ${on ? "border-brand-500 bg-brand-50/60" : "border-slate-200 hover:border-slate-300"}`}>
+                        <StoreStyleThumb style={k} theme={s.theme} />
+                        <span className="min-w-0"><span className={`block text-sm ${on ? "font-bold text-brand-700" : "font-semibold text-slate-800"}`}>{STORE_STYLE_INFO[k][0]}</span><span className="block text-xs text-slate-500">{STORE_STYLE_INFO[k][1]}</span></span>
+                        {on && <Check size={16} className="ml-auto shrink-0 text-brand-600" />}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
               <div>
@@ -547,4 +563,27 @@ function SectionFields({ s, categories, products, onPatch }: { s: StoreSection; 
     )}
     {s.type === "announcement" && <ColorField label="Warna latar (kosong = warna utama)" value={s.background} onChange={(v) => onPatch({ background: v })} clearable />}
   </>;
+}
+
+/** Tiny sketch of a store style: header and a row of product cards, in the store's own colors. */
+function StoreStyleThumb({ style, theme }: { style: StoreStyle; theme: StoreTheme }) {
+  const dark = style === "bold";
+  return (
+    <span className="flex h-11 w-16 shrink-0 flex-col overflow-hidden rounded border border-slate-200 bg-white">
+      <span className={`flex h-3 items-center gap-0.5 px-1 ${style === "butik" ? "justify-center" : ""}`} style={{ background: dark ? theme.text : "#fff", borderBottom: "1px solid #eee" }}>
+        {style === "butik" ? <span className="h-1 w-5 rounded-full" style={{ background: theme.text }} /> : <>
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: dark ? theme.accent : theme.primary }} />
+          <span className="h-1.5 flex-1" style={{ borderRadius: style === "modern" ? 9 : 1, border: `1px solid ${dark ? "#fff" : theme.primary}`, background: style === "modern" ? "#f1f5f9" : undefined }} />
+        </>}
+      </span>
+      <span className="mt-1 grid flex-1 grid-cols-3 gap-0.5 px-1 pb-1">
+        {[0, 1, 2].map((i) => <span key={i} className="flex flex-col" style={{
+          borderRadius: style === "modern" ? 4 : 0, border: dark ? `1.5px solid ${theme.text}` : style === "marketplace" ? "1px solid #e5e7eb" : 0,
+          boxShadow: style === "modern" ? "0 1px 3px rgba(0,0,0,.18)" : dark ? `1.5px 1.5px 0 ${theme.text}` : undefined }}>
+          <span className="flex-1" style={{ background: "#e2e8f0", borderRadius: style === "modern" ? 3 : 0 }} />
+          <span className="m-0.5 h-0.5" style={{ background: style === "butik" ? theme.text : theme.primary }} />
+        </span>)}
+      </span>
+    </span>
+  );
 }

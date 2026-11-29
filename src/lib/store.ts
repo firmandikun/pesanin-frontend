@@ -6,7 +6,15 @@ import { useCallback, useEffect, useState } from "react";
 export type StoreTheme = {
   primary: string; accent: string; background: string; surface: string; text: string;
   font: string; heading_font: string; radius: "none" | "md" | "lg" | "full"; card: "border" | "shadow" | "flat";
-  hero?: "split" | "full" | "center"; columns: 2 | 3 | 4 | 5 | 6;
+  hero?: "split" | "full" | "center"; columns: 2 | 3 | 4 | 5 | 6; style?: StoreStyle;
+};
+
+export type StoreStyle = "marketplace" | "butik" | "modern" | "bold";
+export const STORE_STYLE_INFO: Record<StoreStyle, [string, string]> = {
+  marketplace: ["Marketplace", "Padat seperti aplikasi belanja: pencarian besar, badge, jumlah terjual"],
+  butik: ["Butik", "Elegan & lega: logo di tengah, foto produk tinggi, tanpa badge"],
+  modern: ["Modern", "Lembut & bulat: kartu melayang, tombol pil, nuansa ramah"],
+  bold: ["Bold", "Tegas: header hitam, huruf kapital, garis tebal"],
 };
 
 export type SectionType = "announcement" | "slider" | "hero" | "banners" | "categories" | "flash_sale" | "products" | "vouchers" | "usp"
