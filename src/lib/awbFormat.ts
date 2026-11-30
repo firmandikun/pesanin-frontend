@@ -49,10 +49,11 @@ async function hideProductNames(bytes: Uint8Array, group: AwbLabel[], printSetti
 
   for (let i = 0; i < pagesData.length; i++) {
     const { items, minY, match } = pagesData[i];
-    cropBottoms.push(Math.max(0, minY - 12));
     const startIndex = match ? (offsetByOrder.get(match) ?? 0) : 0;
     const hasNextPage = !!match && pagesData.slice(i + 1).some((p) => p.match === match);
     const res = redrawItemTable(out.getPage(outIdx), items, fonts, match ? skuRows(match) : undefined, printSettings, { startIndex, hasNextPage });
+    const baseCrop = Math.max(0, minY - 12);
+    cropBottoms.push(res.ok && res.bottomY !== undefined ? Math.min(baseCrop, Math.max(0, res.bottomY - 10)) : baseCrop);
     outIdx++;
     if (res.ok) {
       if (match) offsetByOrder.set(match, startIndex + res.renderedCount);

@@ -24,6 +24,7 @@ export type RedrawOptions = {
 export type RedrawResult = {
   ok: boolean;
   renderedCount: number;
+  bottomY?: number;
   drawOverflow?: (doc: PDFDocument, insertAt: number, orderSn?: string) => number;
 };
 
@@ -307,7 +308,7 @@ export function redrawItemTable(page: PDFPage, items: TextItem[], fonts: Fonts, 
   for (let i = 0; i < rowsWithLines.length; i++) {
     const r = rowsWithLines[i];
     const first = y - fitSize - padTop;
-    if (first - (r.n - 1) * lh < minSafeY) break;
+    if (first - (r.n - 1) * lh - padBot < minSafeY) break;
     renderedCount++;
     page.drawText(r.no, { x: frameLeft + 3, y: first, size: Math.min(headerSize, fitSize), font: fonts.regular, color: ink });
     const qtyText = sanitize(fonts.regular, r.qty);
@@ -420,7 +421,9 @@ export function redrawItemTable(page: PDFPage, items: TextItem[], fonts: Fonts, 
       }
     : undefined;
 
-  return { ok: true, renderedCount, drawOverflow };
+  const actualBottomY = (shouldRedrawStop && stop && bottomY > minSafeY + 14) ? bottomY - 14 : bottomY;
+
+  return { ok: true, renderedCount, bottomY: actualBottomY, drawOverflow };
 }
 
 /** Standard PDF fonts only encode WinAnsi; anything else becomes "?". */

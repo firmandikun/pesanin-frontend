@@ -1,7 +1,7 @@
 /* Shared bits of the landing page (Figma "Pesanin" → Beranda). Safe to import from server and client components. */
 
-/** Section container: 1232px content inside the 1440px frame (104px side padding), narrower padding below xl. */
-export const WRAP = "mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10 xl:px-[104px]";
+/** Section container: balanced horizontal padding so content isn't pushed too far inward. */
+export const WRAP = "mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-10 xl:px-12";
 
 /** Pesanin wordmark, cropped from the exported artwork exactly like the Figma layer. */
 export function Wordmark({ className = "h-[24px] w-[102px]" }: { className?: string }) {

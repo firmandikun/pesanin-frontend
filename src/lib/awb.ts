@@ -169,7 +169,7 @@ export async function openShopeeAwbMerged({ orders = [], bookings = [], settings
       }
     }
     if (!merged.getPageCount()) throw new Error(result.errors.join(" ") || "Tidak ada resi yang bisa dicetak.");
-    const pdf = await merged.save();
+    const pdf = await merged.save({ useObjectStreams: false });
     if (direct) {
       result.printed = await printPdfDirect(pdf, printSettings.paper_size);
       return result;

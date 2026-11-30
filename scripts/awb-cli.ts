@@ -41,5 +41,5 @@ if (!merged.getPageCount()) {
   console.error(failed.join("\n") || "no pages");
   process.exit(1);
 }
-await writeFile(job.output, await merged.save());
+await writeFile(job.output, await merged.save({ useObjectStreams: false }));
 console.log(JSON.stringify({ ok: true, pages: merged.getPageCount(), failed }));
