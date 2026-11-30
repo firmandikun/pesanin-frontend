@@ -34,8 +34,8 @@ async function hideProductNames(bytes: Uint8Array, group: AwbLabel[], printSetti
   if (customFonts) {
     out.registerFontkit(fontkit);
     fonts = {
-      regular: await out.embedFont(customFonts.regular, { subset: false }),
-      bold: await out.embedFont(customFonts.bold, { subset: false }),
+      regular: await out.embedFont(customFonts.regular, { subset: true }),
+      bold: await out.embedFont(customFonts.bold, { subset: true }),
     };
   } else {
     fonts = { regular: await out.embedFont(StandardFonts.Helvetica), bold: await out.embedFont(StandardFonts.HelveticaBold) };
@@ -92,6 +92,9 @@ async function hideProductNames(bytes: Uint8Array, group: AwbLabel[], printSetti
       page.drawRectangle({ x: x - 0.5, y: y - h * 0.3, width: Math.min(it.width, x1 - x) + 1, height: h * 1.4, color: rgb(1, 1, 1) });
     }
   }
+  await fonts.regular.embed();
+  await fonts.bold.embed();
+  await out.flush();
   return { doc: out, cropBottoms };
 }
 
