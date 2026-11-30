@@ -1,5 +1,5 @@
 "use client";
-import { CheckCircle2, Loader2, Printer, X, XCircle } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Printer, X, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { API_URL, api, getToken } from "@/lib/api";
 import { showPdfViewer } from "@/lib/awb";
@@ -45,16 +45,35 @@ export function PrintJobPanel({ id, onClose, onFinished }: { id: number; onClose
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  const fetchPdfBlob = async () => {
+    const res = await fetch(`${API_URL}/labels/shopee/print-jobs/${id}/file`, { headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/pdf" } });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message ?? "File resi tidak tersedia.");
+    return res.blob();
+  };
+
   const open = async () => {
     const win = window.open("", "_blank");
     setOpening(true); setErr("");
     try {
-      const res = await fetch(`${API_URL}/labels/shopee/print-jobs/${id}/file`, { headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/pdf" } });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message ?? "File resi tidak tersedia.");
-      const url = URL.createObjectURL(await res.blob());
+      const url = URL.createObjectURL(await fetchPdfBlob());
       if (win) showPdfViewer(win, url, `resi-shopee-${id}.pdf`, job?.pages ?? 0);
       else window.location.href = url;
     } catch (e) { win?.close(); setErr((e as Error).message); }
+    finally { setOpening(false); }
+  };
+
+  const downloadFile = async () => {
+    setOpening(true); setErr("");
+    try {
+      const url = URL.createObjectURL(await fetchPdfBlob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `resi-shopee-${id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) { setErr((e as Error).message); }
     finally { setOpening(false); }
   };
 
@@ -79,7 +98,12 @@ export function PrintJobPanel({ id, onClose, onFinished }: { id: number; onClose
           {!!job?.errors.length && <p className="mt-1 text-xs text-rose-700">{job.errors.join(" · ")}</p>}
           {err && <p className="mt-1 text-xs text-rose-700">{err}</p>}
         </div>
-        {job?.has_file && <button onClick={open} disabled={opening} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">{opening ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />}Buka & cetak PDF</button>}
+        {job?.has_file && (
+          <div className="flex shrink-0 items-center gap-2">
+            <button onClick={downloadFile} disabled={opening} className="flex h-9 items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-60">{opening ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}Unduh PDF</button>
+            <button onClick={open} disabled={opening} className="flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">{opening ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />}Buka & cetak PDF</button>
+          </div>
+        )}
         {!running && <button onClick={onClose} className="shrink-0 text-slate-400 hover:text-navy" aria-label="Tutup"><X size={16} /></button>}
       </div>
     </div>
