@@ -34,8 +34,8 @@ async function hideProductNames(bytes: Uint8Array, group: AwbLabel[], printSetti
   if (customFonts) {
     out.registerFontkit(fontkit);
     fonts = {
-      regular: await out.embedFont(customFonts.regular, { subset: true }),
-      bold: await out.embedFont(customFonts.bold, { subset: true }),
+      regular: await out.embedFont(customFonts.regular, { subset: false }),
+      bold: await out.embedFont(customFonts.bold, { subset: false }),
     };
   } else {
     fonts = { regular: await out.embedFont(StandardFonts.Helvetica), bold: await out.embedFont(StandardFonts.HelveticaBold) };
