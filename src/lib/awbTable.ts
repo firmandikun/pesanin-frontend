@@ -92,12 +92,12 @@ export function redrawItemTable(page: PDFPage, items: TextItem[], fonts: Fonts, 
       const col = mid >= x.qty
         ? "qty"
         : (x.variant !== null && mid >= x.variant)
-          ? "vname"
-          : (x.sku !== null && mid >= x.sku)
-            ? "sku"
-            : mid >= x.name
-              ? "name"
-              : null;
+        ? "vname"
+        : (x.sku !== null && mid >= x.sku)
+        ? "sku"
+        : mid >= x.name
+        ? "name"
+        : null;
       if (col) row[col].push([y, c]);
     });
   }
@@ -123,52 +123,52 @@ export function redrawItemTable(page: PDFPage, items: TextItem[], fonts: Fonts, 
 
   const info = own
     ? pageSlice.map((d, i) => {
-      const skuVal = has(d.variant) ? d.variant : has(d.parent) ? d.parent : "";
-      let primary = "";
-      let variant = (d.varName || "").trim();
+        const skuVal = has(d.variant) ? d.variant : has(d.parent) ? d.parent : "";
+        let primary = "";
+        let variant = (d.varName || "").trim();
 
-      if (textMode === "name_only") {
-        primary = (d.name || "").trim() || skuVal || "-";
-      } else if (textMode === "sku_only") {
-        primary = skuVal || "-";
-        variant = "";
-      } else {
-        // sku_first: utamakan SKU, jika tidak ada baru nama produk
-        primary = skuVal || (d.name || "").trim() || "-";
-      }
+        if (textMode === "name_only") {
+          primary = (d.name || "").trim() || skuVal || "-";
+        } else if (textMode === "sku_only") {
+          primary = skuVal || "-";
+          variant = "";
+        } else {
+          // sku_first: utamakan SKU, jika tidak ada baru nama produk
+          primary = skuVal || (d.name || "").trim() || "-";
+        }
 
-      return {
-        no: String(startIndex + i + 1),
-        sku: textMode === "name_only" ? "" : skuVal,
-        name: (d.name || "").trim(),
-        variant,
-        qty: String(d.qty ?? (rows[i]?.qty || "1")),
-        cellMain: primary,
-      };
-    })
+        return {
+          no: String(startIndex + i + 1),
+          sku: textMode === "name_only" ? "" : skuVal,
+          name: (d.name || "").trim(),
+          variant,
+          qty: String(d.qty ?? (rows[i]?.qty || "1")),
+          cellMain: primary,
+        };
+      })
     : rows.map((r, i) => {
-      const skuVal = has(r.sku) ? r.sku : "";
-      let primary = "";
-      let variant = (r.vname || "").trim();
+        const skuVal = has(r.sku) ? r.sku : "";
+        let primary = "";
+        let variant = (r.vname || "").trim();
 
-      if (textMode === "name_only") {
-        primary = (r.name || "").trim() || skuVal || "-";
-      } else if (textMode === "sku_only") {
-        primary = skuVal || "-";
-        variant = "";
-      } else {
-        primary = skuVal || (r.name || "").trim() || "-";
-      }
+        if (textMode === "name_only") {
+          primary = (r.name || "").trim() || skuVal || "-";
+        } else if (textMode === "sku_only") {
+          primary = skuVal || "-";
+          variant = "";
+        } else {
+          primary = skuVal || (r.name || "").trim() || "-";
+        }
 
-      return {
-        no: r.no || String(i + 1),
-        sku: textMode === "name_only" ? "" : skuVal,
-        name: (r.name || "").trim(),
-        variant,
-        qty: r.qty || "1",
-        cellMain: primary,
-      };
-    });
+        return {
+          no: r.no || String(i + 1),
+          sku: textMode === "name_only" ? "" : skuVal,
+          name: (r.name || "").trim(),
+          variant,
+          qty: r.qty || "1",
+          cellMain: primary,
+        };
+      });
 
   let allSku = false;
   let showVariant = false;
@@ -189,16 +189,16 @@ export function redrawItemTable(page: PDFPage, items: TextItem[], fonts: Fonts, 
     heads = allSku
       ? ["SKU", "Qty"]
       : showVariant
-        ? [info.some((x) => has(x.sku)) ? "SKU / Nama Produk" : "Nama Produk", "Variasi", "Qty"]
-        : [info.some((x) => has(x.sku)) ? "SKU / Nama Produk" : "Nama Produk", "Qty"];
+      ? [info.some((x) => has(x.sku)) ? "SKU / Nama Produk" : "Nama Produk", "Variasi", "Qty"]
+      : [info.some((x) => has(x.sku)) ? "SKU / Nama Produk" : "Nama Produk", "Qty"];
   }
 
   const body2 = info.map((it) => {
     const cells = allSku
       ? [it.cellMain]
       : showVariant
-        ? [it.cellMain, it.variant || "-"]
-        : [it.cellMain];
+      ? [it.cellMain, it.variant || "-"]
+      : [it.cellMain];
     return { no: it.no, qty: it.qty, cells };
   });
 
@@ -381,70 +381,70 @@ export function redrawItemTable(page: PDFPage, items: TextItem[], fonts: Fonts, 
   const leftover = !hasNextPage ? rowsWithLines.slice(renderedCount) : [];
   const drawOverflow = leftover.length
     ? (doc: PDFDocument, insertAt: number, orderSn?: string): number => {
-      let added = 0;
-      let idx = 0;
-      while (idx < leftover.length) {
-        const cont = doc.insertPage(insertAt + added, [pw, ph]);
-        added++;
-        const cLine = (yy: number) => cont.drawLine({ start: { x: frameLeft, y: yy }, end: { x: frameRight, y: yy }, thickness: stroke, color: rule });
-        const cVLine = (vx: number, y1: number, y2: number) => cont.drawLine({ start: { x: vx, y: y1 }, end: { x: vx, y: y2 }, thickness: stroke, color: rule });
-
-        let cyTop = ph - 18;
-        if (orderSn) {
-          cont.drawText(sanitize(fonts.bold, `Lanjutan Pesanan: ${orderSn}`), {
-            x: frameLeft,
-            y: cyTop,
-            size: Math.min(headerSize + 1, 9),
-            font: fonts.bold,
-            color: ink,
-          });
-          cyTop -= 14;
-        }
-        const cTopY = cyTop + 6;
-        const cHeaderY = cyTop - 3;
-        const cHeaderBottomY = cHeaderY - 3.5;
-
-        cont.drawText("#", { x: frameLeft + 3, y: cHeaderY, size: headerSize, font: fonts.bold, color: ink });
-        heads.forEach((t, k) => cont.drawText(t, { x: headX[k], y: cHeaderY, size: headerSize, font: fonts.bold, color: ink }));
-        if (showBorders) {
-          cLine(cTopY);
-          cLine(cHeaderBottomY);
-        } else {
-          cont.drawLine({ start: { x: frameLeft, y: cHeaderBottomY }, end: { x: frameRight, y: cHeaderBottomY }, thickness: 0.5, color: rule });
-        }
-
-        let cy = cHeaderBottomY;
-        const pageStartIdx = idx;
+        let added = 0;
+        let idx = 0;
         while (idx < leftover.length) {
-          const r = leftover[idx];
-          const first = cy - fitSize - padTop;
-          if (first - (r.n - 1) * lh < minSafeY && idx > pageStartIdx) break;
-          cont.drawText(r.no, { x: frameLeft + 3, y: first, size: Math.min(headerSize, fitSize), font: fonts.regular, color: ink });
-          const qtyText = sanitize(fonts.regular, r.qty);
-          cont.drawText(qtyText, { x: qtyX, y: first, size: Math.max(fitSize, 6), font: fonts.bold, color: ink });
-          if ((parseInt(r.qty, 10) || 1) > 1) {
-            const tw = safeWidth(fonts.bold, qtyText, fitSize);
-            cont.drawEllipse({ x: qtyX + tw / 2, y: first + fitSize * 0.33, xScale: tw / 2 + 4, yScale: fitSize * 0.72, borderColor: ink, borderWidth: 1.1 });
+          const cont = doc.insertPage(insertAt + added, [pw, ph]);
+          added++;
+          const cLine = (yy: number) => cont.drawLine({ start: { x: frameLeft, y: yy }, end: { x: frameRight, y: yy }, thickness: stroke, color: rule });
+          const cVLine = (vx: number, y1: number, y2: number) => cont.drawLine({ start: { x: vx, y: y1 }, end: { x: vx, y: y2 }, thickness: stroke, color: rule });
+
+          let cyTop = ph - 18;
+          if (orderSn) {
+            cont.drawText(sanitize(fonts.bold, `Lanjutan Pesanan: ${orderSn}`), {
+              x: frameLeft,
+              y: cyTop,
+              size: Math.min(headerSize + 1, 9),
+              font: fonts.bold,
+              color: ink,
+            });
+            cyTop -= 14;
           }
-          r.lines.forEach((col, k) => col.forEach((ln, j) => cont.drawText(ln, { x: colX[k], y: first - j * lh, size: fitSize, font: fonts.bold, color: ink })));
-          cy = first - (r.n - 1) * lh - padBot;
-          idx++;
+          const cTopY = cyTop + 6;
+          const cHeaderY = cyTop - 3;
+          const cHeaderBottomY = cHeaderY - 3.5;
+
+          cont.drawText("#", { x: frameLeft + 3, y: cHeaderY, size: headerSize, font: fonts.bold, color: ink });
+          heads.forEach((t, k) => cont.drawText(t, { x: headX[k], y: cHeaderY, size: headerSize, font: fonts.bold, color: ink }));
           if (showBorders) {
-            cLine(cy);
-          } else if (idx < leftover.length) {
-            cont.drawLine({ start: { x: frameLeft, y: cy }, end: { x: frameRight, y: cy }, thickness: 0.5, color: rule });
+            cLine(cTopY);
+            cLine(cHeaderBottomY);
+          } else {
+            cont.drawLine({ start: { x: frameLeft, y: cHeaderBottomY }, end: { x: frameRight, y: cHeaderBottomY }, thickness: 0.5, color: rule });
+          }
+
+          let cy = cHeaderBottomY;
+          const pageStartIdx = idx;
+          while (idx < leftover.length) {
+            const r = leftover[idx];
+            const first = cy - fitSize - padTop;
+            if (first - (r.n - 1) * lh < minSafeY && idx > pageStartIdx) break;
+            cont.drawText(r.no, { x: frameLeft + 3, y: first, size: Math.min(headerSize, fitSize), font: fonts.regular, color: ink });
+            const qtyText = sanitize(fonts.regular, r.qty);
+            cont.drawText(qtyText, { x: qtyX, y: first, size: Math.max(fitSize, 6), font: fonts.bold, color: ink });
+            if ((parseInt(r.qty, 10) || 1) > 1) {
+              const tw = safeWidth(fonts.bold, qtyText, fitSize);
+              cont.drawEllipse({ x: qtyX + tw / 2, y: first + fitSize * 0.33, xScale: tw / 2 + 4, yScale: fitSize * 0.72, borderColor: ink, borderWidth: 1.1 });
+            }
+            r.lines.forEach((col, k) => col.forEach((ln, j) => cont.drawText(ln, { x: colX[k], y: first - j * lh, size: fitSize, font: fonts.bold, color: ink })));
+            cy = first - (r.n - 1) * lh - padBot;
+            idx++;
+            if (showBorders) {
+              cLine(cy);
+            } else if (idx < leftover.length) {
+              cont.drawLine({ start: { x: frameLeft, y: cy }, end: { x: frameRight, y: cy }, thickness: 0.5, color: rule });
+            }
+          }
+          if (showBorders) {
+            cVLine(frameLeft, cTopY, cy);
+            cVLine(frameRight, cTopY, cy);
+            cVLine(divHash, cTopY, cy);
+            if (divVar !== null) cVLine(divVar, cTopY, cy);
+            cVLine(divQty, cTopY, cy);
           }
         }
-        if (showBorders) {
-          cVLine(frameLeft, cTopY, cy);
-          cVLine(frameRight, cTopY, cy);
-          cVLine(divHash, cTopY, cy);
-          if (divVar !== null) cVLine(divVar, cTopY, cy);
-          cVLine(divQty, cTopY, cy);
-        }
+        return added;
       }
-      return added;
-    }
     : undefined;
 
   const actualBottomY = (shouldRedrawStop && stop && bottomY > minSafeY + 14) ? bottomY - 14 : bottomY;
