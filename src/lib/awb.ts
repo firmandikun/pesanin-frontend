@@ -1,6 +1,6 @@
 "use client";
 import { PDFDocument } from "pdf-lib";
-import { formatAwbPart, type AwbLabel, type PdfJs } from "@/lib/awbFormat";
+import { formatAwbPart, type AwbLabel, type CustomFontBytes, type PdfJs } from "@/lib/awbFormat";
 import { getCachedPrintSettings, type PrintSettings } from "@/lib/printSettings";
 import { API_URL, getToken } from "@/lib/api";
 import { getDirectPrefs, LABEL_MM, printPdfDirect } from "@/lib/thermal";
@@ -60,6 +60,13 @@ function toLabel(o: AwbOrder): AwbLabel {
 let pdfjsBrowser: Promise<PdfJs> | null = null;
 function loadPdfJs(): Promise<PdfJs> {
   return (pdfjsBrowser ??= import("pdfjs-dist").then((m) => { m.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs"; return m as unknown as PdfJs; }));
+}
+let fontsPromise: Promise<CustomFontBytes | undefined> | null = null;
+function loadCustomFonts(): Promise<CustomFontBytes | undefined> {
+  return (fontsPromise ??= Promise.all([
+    fetch("/fonts/LiberationSans-Regular.ttf").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())),
+    fetch("/fonts/LiberationSans-Bold.ttf").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())),
+  ]).then(([reg, bold]) => ({ regular: new Uint8Array(reg), bold: new Uint8Array(bold) })).catch(() => undefined));
 }
 
 /**
@@ -157,13 +164,14 @@ export async function openShopeeAwbMerged({ orders = [], bookings = [], settings
         progress(`Mengambil resi dari Shopee… ${done}/${total}`);
       }
     });
+    const customFonts = await loadCustomFonts();
     for (let i = 0; i < tasks.length; i++) {
       const r = fetched[i];
       if (r instanceof Error) { result.errors.push(r.message); continue; }
       result.skipped.push(...r.skipped);
       progress(`Memformat label… ${i + 1}/${tasks.length}`);
       try {
-        await formatAwbPart(merged, r.bytes, tasks[i].group.map(toLabel), printSettings, await loadPdfJs());
+        await formatAwbPart(merged, r.bytes, tasks[i].group.map(toLabel), printSettings, await loadPdfJs(), {}, customFonts);
       } catch (e) {
         result.errors.push((e as Error).message);
       }

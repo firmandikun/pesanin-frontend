@@ -1,4 +1,5 @@
-import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, type PDFFont, rgb, StandardFonts } from "pdf-lib";
 import { redrawItemTable, type SkuRow, type TextItem } from "./awbTable";
 import type { PrintSettings } from "./printSettings";
 
@@ -12,10 +13,11 @@ import type { PrintSettings } from "./printSettings";
 export type AwbLabel = { sns: string[]; rows: SkuRow[] };
 /** The bit of pdf.js used here (browser build or the Node legacy build). */
 export type PdfJs = { getDocument: (src: Record<string, unknown>) => { promise: Promise<any> } };
+export type CustomFontBytes = { regular: Uint8Array; bold: Uint8Array };
 
 /** Format one Shopee AWB document and append its pages to `merged`. */
-export async function formatAwbPart(merged: PDFDocument, bytes: Uint8Array, labels: AwbLabel[], settings: Partial<PrintSettings>, pdfjs: PdfJs, docOptions: Record<string, unknown> = {}): Promise<number> {
-  const { doc, cropBottoms } = await hideProductNames(bytes, labels, settings, pdfjs, docOptions);
+export async function formatAwbPart(merged: PDFDocument, bytes: Uint8Array, labels: AwbLabel[], settings: Partial<PrintSettings>, pdfjs: PdfJs, docOptions: Record<string, unknown> = {}, customFonts?: CustomFontBytes): Promise<number> {
+  const { doc, cropBottoms } = await hideProductNames(bytes, labels, settings, pdfjs, docOptions, customFonts);
   const before = merged.getPageCount();
   await appendAwbPages(merged, doc, cropBottoms, settings);
   return merged.getPageCount() - before;
@@ -25,10 +27,19 @@ export async function formatAwbPart(merged: PDFDocument, bytes: Uint8Array, labe
  * Remove product names from Shopee's AWB: the item table is redrawn as "# | SKU | Variasi | Qty"
  * (see awbTable.ts). If a page's layout isn't recognised, the name column is covered instead.
  */
-async function hideProductNames(bytes: Uint8Array, group: AwbLabel[], printSettings: Partial<PrintSettings> | undefined, pdfjs: PdfJs, docOptions: Record<string, unknown>): Promise<{ doc: PDFDocument; cropBottoms: number[] }> {
+async function hideProductNames(bytes: Uint8Array, group: AwbLabel[], printSettings: Partial<PrintSettings> | undefined, pdfjs: PdfJs, docOptions: Record<string, unknown>, customFonts?: CustomFontBytes): Promise<{ doc: PDFDocument; cropBottoms: number[] }> {
   const doc = await pdfjs.getDocument({ data: bytes.slice(), ...docOptions }).promise;
   const out = await PDFDocument.load(bytes);
-  const fonts = { regular: await out.embedFont(StandardFonts.Helvetica), bold: await out.embedFont(StandardFonts.HelveticaBold) };
+  let fonts: { regular: PDFFont; bold: PDFFont };
+  if (customFonts) {
+    out.registerFontkit(fontkit);
+    fonts = {
+      regular: await out.embedFont(customFonts.regular, { subset: true }),
+      bold: await out.embedFont(customFonts.bold, { subset: true }),
+    };
+  } else {
+    fonts = { regular: await out.embedFont(StandardFonts.Helvetica), bold: await out.embedFont(StandardFonts.HelveticaBold) };
+  }
   const cropBottoms: number[] = [];
   const skuRows = (o: AwbLabel): SkuRow[] => o.rows;
   // Shopee doesn't always return pages in the order requested, so find each page's order by the number printed on it.

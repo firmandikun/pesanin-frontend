@@ -9,7 +9,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { PDFDocument } from "pdf-lib";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { formatAwbPart, type AwbLabel, type PdfJs } from "../src/lib/awbFormat";
+import { formatAwbPart, type AwbLabel, type CustomFontBytes, type PdfJs } from "../src/lib/awbFormat";
 
 type LegacyItem = { sku?: string; name?: string; variant?: string; qty?: number };
 type JobOrder = Partial<AwbLabel> & { items?: LegacyItem[]; external_order_sn?: string; booking_sn?: string; order_sn?: string; tracking_number?: string };
@@ -26,13 +26,22 @@ function toLabel(o: JobOrder): AwbLabel {
 }
 
 const job: Job = JSON.parse(await readFile(process.argv[2], "utf8"));
+let customFonts: CustomFontBytes | undefined;
+try {
+  customFonts = {
+    regular: new Uint8Array(await readFile(`${standardFontDataUrl}LiberationSans-Regular.ttf`)),
+    bold: new Uint8Array(await readFile(`${standardFontDataUrl}LiberationSans-Bold.ttf`)),
+  };
+} catch {
+  customFonts = undefined;
+}
 const merged = await PDFDocument.create();
 const failed: string[] = [];
 for (const part of job.parts) {
   try {
     const bytes = new Uint8Array(await readFile(part.pdf));
     await formatAwbPart(merged, bytes, (part.orders ?? []).map(toLabel), job.print_settings ?? {}, pdfjs as unknown as PdfJs,
-      { isEvalSupported: false, disableFontFace: true, standardFontDataUrl });
+      { isEvalSupported: false, disableFontFace: true, standardFontDataUrl }, customFonts);
   } catch (e) {
     failed.push(`${part.pdf}: ${(e as Error).message}`);
   }
