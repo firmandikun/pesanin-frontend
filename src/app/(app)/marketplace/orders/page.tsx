@@ -141,6 +141,7 @@ export default function ShopeeOrders() {
   const [kind, setKind] = useState<"" | "order" | "kilat">("");
   const [shopId, setShopId] = useState("");
   const [by, setBy] = useState("sn");
+  const [appliedBy, setAppliedBy] = useState("sn");
   const [draft, setDraft] = useState({ search: "", courier: "", printed: "" });
   const [filters, setFilters] = useState({ search: "", courier: "", printed: "" });
   const [dir, setDir] = useState<"desc" | "asc">("desc");
@@ -196,8 +197,9 @@ export default function ShopeeOrders() {
   const showingReturns = tab === "cancelled" && retTab === "returns";
   const base = useCallback((extra: Record<string, string>) => new URLSearchParams({
     channel: "shopee", ...(shopId ? { marketplace_shop_id: shopId } : {}),
-    ...(filters.search ? { search: filters.search } : {}), ...(filters.courier ? { shopee_courier: filters.courier } : {}), ...(filters.printed ? { printed: filters.printed } : {}), ...extra,
-  }).toString(), [shopId, filters]);
+    ...(filters.search ? { search: filters.search, ...(appliedBy ? { search_by: appliedBy } : {}) } : {}),
+    ...(filters.courier ? { shopee_courier: filters.courier } : {}), ...(filters.printed ? { printed: filters.printed } : {}), ...extra,
+  }).toString(), [shopId, filters, appliedBy]);
 
   const st: Record<string, string> = state ? { shopee_state: state } : {};
   const stockQ: Record<string, string> = tab === "shipping" && kind === "order" && stock ? { stock } : {};
@@ -397,8 +399,8 @@ export default function ShopeeOrders() {
   }
   // Seller Centre's Dikirim tab has no "Semua" type: it opens on Pesanan.
   const pickTab = (k: string) => { setTab(k); setSub("perlu_kirim"); setKind(k === "shipping" ? "order" : ""); setStock(""); setDoneScope("today"); setRetTab("returns"); setCancelSub(""); setPage(1); };
-  const apply = () => { setFilters(draft); setPage(1); };
-  const reset = () => { const empty = { search: "", courier: "", printed: "" }; setDraft(empty); setFilters(empty); setKind(tab === "shipping" ? "order" : ""); setStock(""); setCancelSub(""); setPage(1); };
+  const apply = () => { setFilters(draft); setAppliedBy(by); setPage(1); };
+  const reset = () => { const empty = { search: "", courier: "", printed: "" }; setDraft(empty); setFilters(empty); setBy("sn"); setAppliedBy("sn"); setKind(tab === "shipping" ? "order" : ""); setStock(""); setCancelSub(""); setPage(1); };
   const toggle = (id: number, on: boolean) => setSelected(on ? [...selected, id] : selected.filter((x) => x !== id));
   const pill = (on: boolean) => `h-8 rounded-full border px-4 text-[13px] transition ${on ? "border-brand-500 bg-white font-semibold text-brand-600" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`;
 
