@@ -158,3 +158,17 @@ export type Order = {
   marketplace_shop?: { id: number; shop_name: string; is_demo: boolean } | null;
 };
 export type Paginated<T> = { data: T[]; current_page: number; last_page: number; total: number };
+
+/** Run async work with bounded concurrency so multi-shop syncs don't saturate browser/PHP-FPM connections. */
+export async function runLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}

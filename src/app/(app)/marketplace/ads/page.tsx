@@ -8,7 +8,7 @@ import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { AdsAiPanel } from "@/components/organisms/features/marketplace/AdsAiPanel";
 import { AdsGuardPanel } from "@/components/organisms/features/marketplace/AdsGuardPanel";
 import { Select } from "@/components/atoms/Select";
-import { api, ApiError, rupiah } from "@/lib/api";
+import { api, ApiError, rupiah, runLimited } from "@/lib/api";
 
 type Metrics = { expense: number; gmv: number; clicks: number; orders: number; impressions: number; items_sold?: number };
 type Item = { item_id: number; name: string; image: string | null; product_id: number | null; sku?: string | null; skus?: string[] };
@@ -199,7 +199,7 @@ export default function ShopeeAds() {
     if (!targets.length) return;
     const sid = ++syncId.current;
     setBusy(true);
-    Promise.all(targets.map((s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "ads" } }).catch(() => null)))
+    runLimited(targets, 3, (s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "ads" } }).catch(() => null))
       .then(() => {
         if (sid === syncId.current) {
           loadRef.current();
@@ -218,9 +218,8 @@ export default function ShopeeAds() {
     setBusy(true);
     setMsg("");
     try {
-      for (const s of shops.filter((x) => !x.is_demo && (!shop || String(x.id) === shop))) {
-        await api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "ads" } });
-      }
+      const targets = shops.filter((x) => !x.is_demo && (!shop || String(x.id) === shop));
+      await runLimited(targets, 3, (s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "ads" } }));
       if (sid === syncId.current) {
         setMsg("Data iklan (Individual, Grup & Otomatis) berhasil diperbarui dari Shopee Ads API.");
         await loadRef.current();

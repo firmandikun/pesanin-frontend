@@ -13,7 +13,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { ShopeeMark } from "@/components/atoms/ChannelBadge";
 import { Pager, PageHead, Panel } from "@/components/organisms/features/kit";
 import { Select } from "@/components/atoms/Select";
-import { api, ApiError, Paginated, rupiah } from "@/lib/api";
+import { api, ApiError, Paginated, rupiah, runLimited } from "@/lib/api";
 import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
 
 type Listing = {
@@ -234,7 +234,7 @@ function Products() {
     if (!targets.length) return;
     setSyncing(true); setNotice("");
     try {
-      const res = await Promise.all(targets.map((s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "products" } })));
+      const res = await runLimited(targets, 3, (s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "products" } }));
       const count = res.reduce((n, r) => n + (r.result?.products ?? 0), 0);
       setNotice(`Sinkronisasi selesai: ${count} variasi produk diperbarui dari ${targets.length} toko.`);
       load();

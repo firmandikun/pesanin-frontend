@@ -15,7 +15,7 @@ import { Dialog, Pager, PageHead, Panel } from "@/components/organisms/features/
 import { Select } from "@/components/atoms/Select";
 import { needsShipping } from "@/components/organisms/ShipActions";
 import { cleanCourier } from "@/lib/courier";
-import { api, ApiError, Order, Paginated, rupiah } from "@/lib/api";
+import { api, ApiError, Order, Paginated, rupiah, runLimited } from "@/lib/api";
 
 /**
  * Pesanan Shopee, laid out like Seller Centre's "Pesanan Saya": status tabs, order type and sub-status
@@ -287,7 +287,7 @@ export default function ShopeeOrders() {
     syncedOnMount.current = true;
     const liveShops = shops.filter((s) => !s.is_demo);
     if (!liveShops.length) return;
-    Promise.all(liveShops.map((s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "recent" } }).catch(() => null)))
+    runLimited(liveShops, 3, (s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "recent" } }).catch(() => null))
       .then((res) => { if (res.some((r: any) => (r?.result?.recent ?? 0) > 0)) qc.invalidateQueries({ queryKey: ["marketplace-orders"] }); });
   }, [shops, qc]);
   const shopList = shops ?? [];
@@ -390,10 +390,12 @@ export default function ShopeeOrders() {
     load(true);
   }
   async function sync() {
+    const targets = (shopId ? shopList.filter((s) => String(s.id) === shopId) : shopList).filter((s) => !s.is_demo);
+    if (!targets.length) return;
     setBusy("sync"); setNotice("");
     try {
-      const results = await Promise.all(shopList.map((s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "orders" } })));
-      setNotice(`Sinkron selesai: ${results.reduce((n, r) => n + (r.result?.orders ?? 0), 0)} pesanan diperbarui dari ${shopList.length} toko.`);
+      const results = await runLimited(targets, 3, (s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "orders" } }));
+      setNotice(`Sinkron selesai: ${results.reduce((n, r) => n + (r.result?.orders ?? 0), 0)} pesanan diperbarui dari ${targets.length} toko.`);
       load(true);
     } catch (e) { setNotice(e instanceof ApiError ? e.message : "Sinkron gagal"); } finally { setBusy(""); }
   }
