@@ -39,7 +39,7 @@ const TABS: { key: string; label: string; count: boolean }[] = [
 const SUB: [string, string][] = [["perlu_kirim", "Semua"], ["to_ship", "Perlu diproses"], ["processed", "Telah diproses"], ["in_cancel", "Pembatalan Diajukan"], ["pending", "Tertunda"]];
 const WITH_KILAT = ["", "perlu_kirim", "to_ship", "processed", "shipping"];
 /** More labels than this are printed by the server in the background (one PDF, notification when ready). */
-const BACKGROUND_FROM = 150;
+const BACKGROUND_FROM = 20;
 const SEARCH_BY: [string, string][] = [["sn", "No. Pesanan"], ["buyer", "Nama/username pembeli"], ["product", "Produk / SKU"], ["resi", "No. Resi"]];
 
 /** "Pengiriman Kilat": a delivery van with speed lines (fast, Shopee-arranged fulfilment). */
