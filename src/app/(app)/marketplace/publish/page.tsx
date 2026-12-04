@@ -1,5 +1,5 @@
 "use client";
-import { CheckCircle2, ChevronRight, Circle, Film, FolderTree, ImagePlus, Loader2, Megaphone, Plus, RotateCcw, Search, Target, Trash2, X, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Circle, Film, FolderTree, ImagePlus, Loader2, Megaphone, MessageCircle, Plus, RotateCcw, Search, ShoppingCart, Target, Trash2, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +31,13 @@ type CopySource = {
   condition: "NEW" | "USED"; dangerous: boolean; pre_order: boolean; days_to_ship: number; gtin: string | null;
 };
 type Result = { state: "wait" | "run" | "ok" | "fail"; message?: string; item_id?: number; status?: string; shopee_status?: string; seller_centre_url?: string; checking?: boolean };
+/** Isian form yang disimpan ke Kotak Koleksi (meta.form), dipulihkan saat dibuka lagi. */
+type CollectForm = {
+  images: Img[]; cat: Cat | null; brandId: number; answers: Record<number, Answer>; gtin: string; noGtin: boolean;
+  tiers: Tier[]; models: Model[]; wholesale: Wholesale[]; dims: { length: string; width: string; height: string };
+  dangerous: boolean; offChannels: string[]; preOrder: boolean; dts: number; condition: "NEW" | "USED";
+  video: VideoUpload | null; videoPreview: string | null; maxPurchase?: number;
+};
 type Live = { item_id: number; status?: string; shopee_status?: string; seller_centre_url?: string };
 /** Shopee's item_status in the seller's words, with a tone. */
 const SHOPEE_STATUS: Record<string, [string, string]> = {
@@ -54,6 +61,11 @@ const SECTIONS = [["info", "Informasi Produk"], ["spec", "Spesifikasi"], ["sales
 /** Every combination of the tiers' options, as index arrays: [[0,0],[0,1],[1,0],…]. */
 const combos = (tiers: Tier[]): number[][] =>
   tiers.reduce<number[][]>((acc, t) => acc.flatMap((c) => t.options.map((_, i) => [...c, i])), [[]]).filter((c) => c.length === tiers.length);
+
+/** Foto/video yang belum di Shopee (Kotak Koleksi): disimpan sebagai link, baru diunggah ke Shopee saat diterbitkan. */
+const PENDING = "pending:";
+const isPending = (id?: string | null) => !!id && id.startsWith(PENDING);
+const pendingImg = (url: string): Img => ({ id: PENDING + url, url, name: url.split("/").pop() || "foto" });
 
 export default function PublishPage() {
   return <Suspense fallback={null}><Publish /></Suspense>;
@@ -83,6 +95,9 @@ function Publish() {
   const [bulk, setBulk] = useState({ price: "", stock: "", cost_price: "", sku: "" });
   const [uploadingOpt, setUploadingOpt] = useState<string | null>(null);
   const [wholesale, setWholesale] = useState<Wholesale[]>([]);
+  const [maxPurchase, setMaxPurchase] = useState(0); // 0 = tanpa batas
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiErr, setAiErr] = useState("");
 
   // Kategori, GTIN & Spesifikasi
   const [cats, setCats] = useState<Cat[] | null>(null);
@@ -118,9 +133,10 @@ function Publish() {
   // Success modal: every target shop got the product → summary, then back to the product list.
   const [success, setSuccess] = useState<{ shop: string; r: Result }[] | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const nextUrlRef = useRef("/marketplace/products");
   useEffect(() => {
     if (countdown === null) return;
-    if (countdown <= 0) { router.push("/marketplace/products"); return; }
+    if (countdown <= 0) { window.location.assign(nextUrlRef.current); return; }
     const t = setTimeout(() => setCountdown(countdown - 1), 1000);
     return () => clearTimeout(t);
   }, [countdown, router]);
@@ -128,6 +144,73 @@ function Publish() {
   const [section, setSection] = useState<string>("info");
   const [tried, setTried] = useState(false);
 
+  // Kotak Koleksi: ?collect=<id>&queue=<id,id> → isi form dari produk koleksi, setelah terbit lanjut ke antrean berikutnya.
+  const collectId = Number(sp.get("collect") || 0);
+  const editMode = !!collectId && sp.get("edit") === "1";
+  const [savingCollect, setSavingCollect] = useState(false);
+  // Shopee API tidak bisa dihubungi (mis. belum ada toko terhubung): tampilkan pesan, bukan spinner terus-menerus.
+  const [shopeeOff, setShopeeOff] = useState("");
+  const [infoErr, setInfoErr] = useState("");
+  const queue = (sp.get("queue") || "").split(",").map(Number).filter(Boolean);
+  const [collectFrom, setCollectFrom] = useState<{ site: string | null; url: string } | null>(null);
+  const nextUrl = queue.length ? `/marketplace/publish?collect=${queue[0]}${queue.length > 1 ? `&queue=${queue.slice(1).join(",")}` : ""}` : collectId ? "/marketplace/collect" : "/marketplace/products";
+  useEffect(() => {
+    if (!collectId) return;
+    type Meta = {
+      category_id?: number; category_path?: string; brand_id?: number; condition?: "NEW" | "USED"; pre_order?: boolean; days_to_ship?: number;
+      attributes?: { id: number; value_ids: number[]; text: string }[];
+      tiers?: { name: string; options: string[]; images?: (string | null)[] }[];
+      models?: { index: number[]; price: number | null; stock: number }[];
+      video?: string | null;
+      form?: CollectForm;
+    };
+    api<{ name: string; description: string | null; price: number; cost_price: number; stock: number; weight: number; sku: string | null; images: string[] | null; source_site: string | null; source_url: string; meta: Meta | null }>(`/collect-box/${collectId}`).then((c) => {
+      setCollectFrom({ site: c.source_site, url: c.source_url });
+      setName(c.name.slice(0, 120)); setDesc(c.description || c.name); setPrice(c.price); setCostPrice(c.cost_price); setStock(c.stock); setWeight(c.weight || 0); setSku(c.sku ?? "");
+      const m = c.meta;
+      // Sudah pernah diedit di form ini: pulihkan semua isian persis (foto & video sudah di Shopee, tidak diunggah ulang).
+      const f = m?.form;
+      if (f) {
+        setImages(f.images ?? []); setGtin(f.gtin ?? ""); setNoGtin(f.noGtin ?? true);
+        setDims(f.dims ?? { length: "", width: "", height: "" }); setDangerous(!!f.dangerous); setOffChannels(f.offChannels ?? []);
+        setPreOrder(!!f.preOrder); setCondition(f.condition ?? "NEW"); setWholesale(f.wholesale ?? []); setMaxPurchase(f.maxPurchase ?? 0);
+        if (f.video) { setVideo(f.video); if (f.videoPreview) setVideoPreview(f.videoPreview); }
+        setTiers(f.tiers ?? []); setModels(f.tiers?.length ? f.models ?? [] : []);
+        pendingCopy.current = { brand_id: f.brandId ?? 0, dts: f.dts ?? 7, answers: f.answers ?? {} };
+        if (f.cat) setCat(f.cat);
+        return;
+      }
+      if (m?.video) { setVideo({ video_upload_id: PENDING + m.video, name: "video-sumber.mp4", size: 0 }); setVideoPreview(m.video); }
+      if (m) {
+        if (m.condition) setCondition(m.condition);
+        if (m.pre_order) setPreOrder(true);
+        // Merek, spesifikasi & masa pre-order menunggu daftar atribut kategori (sama seperti alur "Salin ke toko lain").
+        pendingCopy.current = {
+          brand_id: m.brand_id ?? 0, dts: m.days_to_ship ?? 7,
+          answers: Object.fromEntries((m.attributes ?? []).map((a) => [a.id, { value_ids: a.value_ids ?? [], text: a.text ?? "", unit: "", custom: !(a.value_ids ?? []).length && !!a.text }])),
+        };
+        if (m.category_id) { const parts = (m.category_path ?? "").split(" > "); setCat({ id: m.category_id, name: parts[parts.length - 1] || `Kategori ${m.category_id}`, path: m.category_path ?? "" }); }
+        // Varian: harga jual per varian mengikuti rasio harga jual/HPP produk (markup sama untuk tiap varian).
+        const src = (m.tiers ?? []).slice(0, 2).filter((t) => t.options?.length);
+        if (src.length) {
+          const t: Tier[] = src.map((x) => ({ name: x.name.slice(0, 14), options: x.options.map((o) => o.slice(0, 20)) }));
+          const ratio = c.cost_price > 0 && c.price > 0 ? c.price / c.cost_price : 1;
+          setTiers(t);
+          setModels(combos(t).map((index) => {
+            const sm = (m.models ?? []).find((x) => x.index.join(",") === index.join(","));
+            const p = sm?.price ? Math.ceil((sm.price * ratio) / 100) * 100 : c.price;
+            return { index, price: p, stock: sm?.stock ?? 0, cost_price: sm?.price ?? c.cost_price, sku: "" };
+          }));
+          // Foto per opsi (tingkat pertama): ditampilkan dari link sumber, diunggah ke Shopee saat diterbitkan.
+          const optUrls = (src[0].images ?? []).slice(0, t[0].options.length);
+          if (optUrls.some(Boolean)) setTiers((cur) => cur.map((x, j) => (j === 0 ? { ...x, option_images: optUrls.map((u) => (u ? pendingImg(u) : null)) } : x)));
+        }
+      }
+      setImages((c.images ?? []).slice(0, 9).map(pendingImg));
+    }).catch((e) => setErr(e instanceof ApiError ? e.message : "Produk koleksi tidak ditemukan"));
+  }, [collectId]);
+
+  nextUrlRef.current = nextUrl;
   // "Salin ke toko lain": ?copy_shop=<shop>&copy_item=<item> prefills the form from an existing Shopee product.
   const copyShop = Number(sp.get("copy_shop") || 0);
   const copyItem = Number(sp.get("copy_item") || 0);
@@ -138,7 +221,7 @@ function Publish() {
 
   useEffect(() => {
     api("/products?per_page=100&type=physical").then((r) => setProducts(r.products.data)).catch(() => { });
-    api<Cat[]>("/marketplace/publish/categories").then(setCats).catch((e) => setErr(e instanceof ApiError ? e.message : "Gagal memuat kategori Shopee"));
+    api<Cat[]>("/marketplace/publish/categories").then(setCats).catch((e) => { const m = e instanceof ApiError ? e.message : "Gagal memuat kategori Shopee"; setShopeeOff(m); if (!collectId) setErr(m); });
     // When copying, every shop except the source one is picked.
     api<ShopOpt[]>("/marketplace/publish/shops").then((s) => { setShops(s); setPicked(s.filter((x) => !x.error && x.id !== copyShop).map((x) => x.id)); }).catch(() => setShops([]));
   }, [copyShop]);
@@ -188,7 +271,7 @@ function Publish() {
 
   useEffect(() => {
     if (!cat) return setInfo(null);
-    setInfo(null); setAnswers({}); setBrandId(0); setMoreAttrs(false);
+    setInfo(null); setInfoErr(""); setAnswers({}); setBrandId(0); setMoreAttrs(false);
     api<CatInfo>(`/marketplace/publish/categories/${cat.id}`).then((i) => {
       setInfo(i);
       const pc = pendingCopy.current;
@@ -202,11 +285,11 @@ function Publish() {
       const want = pc?.dts || 7;
       setDts(Math.max(i.limits.dts_min, Math.min(want, i.limits.dts_max)));
     })
-      .catch((e) => setErr(e instanceof ApiError ? e.message : "Gagal memuat atribut"));
+      .catch((e) => setInfoErr(e instanceof ApiError ? e.message : "Gagal memuat atribut"));
   }, [cat]);
 
   // Rekomendasi Kategori from the name (+ cover photo), like Seller Centre.
-  const coverId = images[0]?.id;
+  const coverId = isPending(images[0]?.id) ? undefined : images[0]?.id;
   useEffect(() => {
     const n = name.trim();
     if (n.length < 5) return setRecs([]);
@@ -216,12 +299,17 @@ function Publish() {
     return () => clearTimeout(t);
   }, [name, coverId]);
 
+  // Di alur Kotak Koleksi foto baru disimpan di Pesanin dulu (tidak butuh toko Shopee terhubung).
+  const postImages = async (fd: FormData): Promise<Img[]> => collectId
+    ? (await api<{ urls: string[] }>("/uploads", { method: "POST", body: fd })).urls.map(pendingImg)
+    : api<Img[]>("/marketplace/publish/images", { method: "POST", body: fd });
+
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     const fd = new FormData();
     [...files].slice(0, 9 - images.length).forEach((f) => fd.append("files[]", f));
     setUploading(true); setErr("");
-    try { const added = await api<Img[]>("/marketplace/publish/images", { method: "POST", body: fd }); setImages((i) => [...i, ...added].slice(0, 9)); }
+    try { const added = await postImages(fd); setImages((i) => [...i, ...added].slice(0, 9)); }
     catch (e) { setErr(e instanceof ApiError ? e.message : "Upload foto gagal"); } finally { setUploading(false); }
   };
 
@@ -249,7 +337,7 @@ function Publish() {
     fd.append("files[]", file);
     setUploadingOpt(key); setErr("");
     try {
-      const [added] = await api<Img[]>("/marketplace/publish/images", { method: "POST", body: fd });
+      const [added] = await postImages(fd);
       if (added) {
         setTiers((cur) => cur.map((t, j) => {
           if (j !== ti) return t;
@@ -275,7 +363,7 @@ function Publish() {
     setModels(combos(shaped).map((index) => { const prev = old.get(keyOf(shaped, index)); return prev ? { ...prev, index } : { index, price: price || 0, stock: 0, cost_price: costPrice || undefined, sku: "" }; }));
     setTiers(next);
   };
-  const liveTiers = tiers.map((t, ti) => {
+  const toLive = (ts: Tier[]) => ts.map((t, ti) => {
     const kept = t.options.map((o, oi) => ({ o: o.trim(), img: t.option_images?.[oi] ?? null })).filter((x) => x.o);
     return {
       name: t.name,
@@ -283,6 +371,7 @@ function Publish() {
       ...(ti === 0 && kept.some((x) => x.img) ? { option_images: kept.map((x) => x.img?.id ?? null) } : {}),
     };
   }).filter((t) => t.options.length);
+  const liveTiers = toLive(tiers);
   const hasVariants = models.length > 0 && liveTiers.length > 0;
   const samePrice = !hasVariants || new Set(models.map((m) => m.price)).size === 1;
   const basePrice = hasVariants ? Math.min(...models.map((m) => m.price)) : price;
@@ -326,11 +415,13 @@ function Publish() {
     ["spec", info?.brands.mandatory && brandId === 0 && !info.brands.list.some((b) => b.id === 0) && "Pilih merek"],
     ["spec", mainAttrs.filter((a) => !filled(a)).map((a) => `Isi atribut "${a.name}"`)[0]],
     ["info", !desc.trim() && "Deskripsi wajib diisi"],
+    ["info", desc.trim().length > 0 && desc.trim().length < 20 && "Deskripsi minimal 20 karakter"],
     ["info", lim && desc.length > lim.description_max && `Deskripsi maks ${lim.description_max} karakter`],
     ["sales", tiers.some((t) => !t.name.trim()) && "Isi nama variasi"],
     ["sales", hasVariants && models.some((m) => m.price < (lim?.price_min ?? 100)) && "Isi harga semua variasi"],
     ["sales", !hasVariants && price < (lim?.price_min ?? 100) && "Isi harga"],
     ["sales", wholesale.length > 0 && !samePrice && "Harga grosir hanya bisa jika harga semua variasi sama"],
+    ["sales", wholesale.some((w) => !w.min || !w.max || !w.price || w.max < w.min || (basePrice > 0 && w.price >= basePrice)) && "Lengkapi harga grosir (jumlah min/maks & harga lebih murah dari harga normal)"],
     ["sales", wholesaleProblem],
     ["ship", (lim?.weight_mandatory ?? true) && !(weight > 0) && "Isi berat produk"],
     ["ship", lim?.dimension_mandatory && !(dims.length && dims.width && dims.height) && "Isi ukuran paket"],
@@ -351,6 +442,41 @@ function Publish() {
     ["Isi berat & ukuran paket", weight > 0 && !!(dims.length && dims.width && dims.height)],
   ] as const;
 
+  const aiDescribe = async () => {
+    setAiBusy(true); setAiErr("");
+    try {
+      const specs = (info?.attributes ?? []).map((a) => { const v = answers[a.id]; if (!v) return ""; const names = a.values.filter((x) => v.value_ids?.includes(x.id)).map((x) => x.name); const val = [...names, v.text].filter(Boolean).join(", "); return val ? `${a.name}: ${val}${v.unit ? " " + v.unit : ""}` : ""; }).filter(Boolean).join("; ");
+      const r = await api<{ description: string }>("/marketplace/publish/ai-description", { method: "POST", json: { name, description: desc, category: cat?.path ?? "", specs, variants: liveTiers.map((t) => `${t.name}: ${t.options.join(", ")}`).join("; ") } });
+      if (!desc.trim() || confirm("Ganti deskripsi sekarang dengan hasil Deskripsi AI?")) setDesc(r.description);
+    } catch (e) { setAiErr(e instanceof ApiError ? e.message : "Deskripsi AI gagal"); } finally { setAiBusy(false); }
+  };
+
+  /** Edit Produk Koleksi: simpan semua isian ke Kotak Koleksi tanpa menerbitkan. */
+  const saveCollect = async () => {
+    setSavingCollect(true); setErr("");
+    const form: CollectForm = {
+      images, cat, brandId, answers, gtin, noGtin, tiers, models, wholesale, dims, dangerous, offChannels, preOrder, dts, condition,
+      video, videoPreview: videoPreview && !videoPreview.startsWith("blob:") ? videoPreview : null, maxPurchase,
+    };
+    try {
+      const cur = await api<{ meta: Record<string, unknown> | null }>(`/collect-box/${collectId}`);
+      await api(`/collect-box/${collectId}`, {
+        method: "PUT", json: {
+          name: name.trim(), description: desc, cost_price: Math.round(costPrice || 0), price: Math.round(hasVariants ? basePrice : price || 0),
+          stock: Math.round(hasVariants ? totalStock : stock || 0), weight: Math.max(1, Math.round(weight || 1)), sku: sku || null,
+          images: images.map((i) => i.url),
+          meta: {
+            ...(cur.meta ?? {}), form,
+            category_id: cat?.id ?? null, category_path: cat?.path || cat?.name || null,
+            brand_id: brandId, brand_name: (brandId && info?.brands.list.find((b) => b.id === brandId)?.name) || "",
+            tiers: tiers.map((t) => ({ name: t.name, options: t.options })), models: models.map((m) => ({ index: m.index, price: m.cost_price ?? null, stock: m.stock })),
+          },
+        },
+      });
+      window.location.assign("/marketplace/collect");
+    } catch (e) { setErr(e instanceof ApiError ? e.message : "Gagal menyimpan ke Kotak Koleksi"); setSavingCollect(false); }
+  };
+
   const publish = async (status: "NORMAL" | "UNLIST", only?: number[]) => {
     setTried(true);
     if (problems.length) { go(problems[0][0]); return; }
@@ -358,17 +484,38 @@ function Publish() {
     const targets = (only ?? picked).filter((id) => results[id]?.state !== "ok");
     if (!targets.length) return;
     setRunning(true); setErr("");
+    // Foto/video dari Kotak Koleksi → unggah ke Shopee sekarang (sekali; hasilnya disimpan di form).
+    let imgs = images, tierList = tiers, vid = video;
+    try {
+      const up = async (urls: string[]) => {
+        const out: Img[] = [];
+        for (let i = 0; i < urls.length; i += 9) out.push(...await api<Img[]>("/marketplace/publish/images", { method: "POST", json: { urls: urls.slice(i, i + 9) } }));
+        return out;
+      };
+      const pend = imgs.filter((i) => isPending(i.id));
+      if (pend.length) { const got = await up(pend.map((i) => i.url)); let k = 0; imgs = imgs.map((i) => (isPending(i.id) ? got[k++] : i)); setImages(imgs); }
+      const optPend = tierList.flatMap((t) => (t.option_images ?? []).filter((o): o is Img => !!o && isPending(o.id)));
+      if (optPend.length) {
+        const got = await up(optPend.map((o) => o.url)); let k = 0;
+        tierList = tierList.map((t) => ({ ...t, option_images: t.option_images?.map((o) => (o && isPending(o.id) ? got[k++] : o)) })); setTiers(tierList);
+      }
+      if (vid && isPending(vid.video_upload_id)) {
+        vid = await api<VideoUpload>("/marketplace/publish/video", { method: "POST", json: { url: vid.video_upload_id.slice(PENDING.length), shop_id: targets[0] } }); setVideo(vid);
+      }
+    } catch (e) {
+      setErr(e instanceof ApiError ? `Upload media ke Shopee gagal: ${e.message}` : "Upload media ke Shopee gagal"); setRunning(false); return;
+    }
     setResults((r) => ({ ...r, ...Object.fromEntries(targets.map((id) => [id, { state: "wait" }])) }));
     const body = {
       product_id: productId ? Number(productId) : null, name: name.trim(), description: desc.trim(), category_id: cat!.id,
       brand_id: brandId, brand_name: (brandId && info?.brands.list.find((b) => b.id === brandId)?.name) || "NoBrand",
-      price: hasVariants ? basePrice : price, stock: hasVariants ? totalStock : stock, cost_price: !hasVariants && costPrice > 0 ? costPrice : null, sku: sku || null, weight, image_ids: images.map((i) => i.id), video_upload_id: video?.video_upload_id ?? null,
+      price: hasVariants ? basePrice : price, stock: hasVariants ? totalStock : stock, cost_price: !hasVariants && costPrice > 0 ? costPrice : null, sku: sku || null, weight, image_ids: imgs.map((i) => i.id), video_upload_id: vid?.video_upload_id ?? null,
       ...(dims.length && dims.width && dims.height ? { length: +dims.length, width: +dims.width, height: +dims.height } : {}),
       attributes: Object.entries(answers).map(([id, a]) => ({ id: +id, value_ids: a.value_ids, text: a.text, unit: a.unit || null })),
-      ...(hasVariants ? { tiers: liveTiers, models: models.map((m) => ({ index: m.index, price: m.price, stock: m.stock, cost_price: m.cost_price && m.cost_price > 0 ? m.cost_price : null, sku: m.sku || null })) } : {}),
+      ...(hasVariants ? { tiers: toLive(tierList), models: models.map((m) => ({ index: m.index, price: m.price, stock: m.stock, cost_price: m.cost_price && m.cost_price > 0 ? m.cost_price : null, sku: m.sku || null })) } : {}),
       ...(gtinValue ? { gtin: gtinValue } : {}),
       condition, dangerous, pre_order: preOrder, ...(preOrder ? { days_to_ship: dts } : {}),
-      wholesale: samePrice ? wholesale : [], channels: onChannels, status,
+      wholesale: samePrice ? wholesale : [], channels: onChannels, status, ...(maxPurchase > 0 ? { max_purchase: maxPurchase } : {}),
       ...(schedule && publishAt ? { publish_at: publishAt } : {}),
     };
     const outcome: Record<number, Result> = { ...results };
@@ -386,6 +533,9 @@ function Publish() {
     // All selected shops done → success modal (failures stay on the page so they can be retried).
     if (picked.every((id) => outcome[id]?.state === "ok")) {
       setSuccess(picked.map((id) => ({ shop: shops?.find((x) => x.id === id)?.name ?? "Toko", r: outcome[id] })));
+      if (collectId) {
+        api(`/collect-box/${collectId}/published`, { method: "POST", json: { shops: picked.map((id) => { const s = shops?.find((x) => x.id === id); return { shop_id: id, shop_name: s?.name ?? null, item_id: outcome[id]?.item_id ?? null }; }) } }).catch(() => { });
+      }
       setCountdown(5);
     }
   };
@@ -455,8 +605,18 @@ function Publish() {
 
   return (
     <div className="space-y-5">
-      <PageHead title={copyShop ? "Salin Produk ke Toko Lain" : "Tambah Produk Baru"} tutorial={false} crumbs={[["Marketplace"], ["Produk Shopee", "/marketplace/products"], [copyShop ? "Salin Produk" : "Tambah Produk"]]} />
+      {editMode
+        ? <PageHead title="Edit Produk Koleksi" tutorial={false} crumbs={[["Marketplace"], ["Kotak Koleksi", "/marketplace/collect"], ["Edit"]]} />
+        : <PageHead title={copyShop ? "Salin Produk ke Toko Lain" : "Tambah Produk Baru"} tutorial={false} crumbs={[["Marketplace"], ["Produk Shopee", "/marketplace/products"], [copyShop ? "Salin Produk" : "Tambah Produk"]]} />}
       {copying && <p className="flex items-center gap-2 rounded-xl bg-orange-50 p-3 text-sm text-orange-800"><Loader2 size={15} className="animate-spin" />Mengambil data produk dari Shopee…</p>}
+      {collectFrom && editMode && (
+        <p className="-mt-2 text-sm text-slate-500">Sumber: <a href={collectFrom.url} target="_blank" rel="noreferrer" className="font-semibold text-[#ee4d2d]">{collectFrom.site ?? "link produk"}</a></p>
+      )}
+      {collectFrom && !editMode && (
+        <p className="rounded-xl bg-orange-50 p-3 text-sm text-orange-800">
+          Dari Kotak Koleksi (<a href={collectFrom.url} target="_blank" rel="noreferrer" className="font-semibold underline">{collectFrom.site ?? "sumber"}</a>). {editMode ? "Lengkapi semua kolom wajib (*), lalu Simpan ke Koleksi untuk diterbitkan nanti, atau langsung terbitkan." : "Pilih kategori, lengkapi spesifikasi, lalu simpan."}{queue.length > 0 && <> Setelah ini lanjut otomatis ke <b>{queue.length} produk</b> berikutnya.</>}
+        </p>
+      )}
       {copyFrom && (
         <p className="rounded-xl bg-orange-50 p-3 text-sm text-orange-800">
           Disalin dari <b>{copyFrom.shop_name}</b> (item {copyFrom.item_id}). Periksa lagi isinya, pilih toko tujuan di kanan, lalu simpan. Toko asal tidak dicentang agar tidak dobel.
@@ -464,9 +624,15 @@ function Publish() {
       )}
       {err && <p className="flex items-start justify-between gap-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}<button onClick={() => setErr("")} aria-label="Tutup"><X size={15} /></button></p>}
 
-      <div className="grid gap-5 xl:grid-cols-[200px_minmax(0,1fr)] 2xl:grid-cols-[200px_minmax(0,1fr)_300px]">
+      {collectId > 0 && shopeeOff && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span>Toko Shopee belum terhubung. Anda tetap bisa mengedit dan <b>Simpan ke Koleksi</b>. Kategori, spesifikasi, dan jasa kirim dimuat setelah toko terhubung.</span>
+          <Link href="/marketplace/shops" className="shrink-0 font-semibold text-[#ee4d2d]">Hubungkan toko</Link>
+        </div>
+      )}
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* Misi */}
-        <aside className="hidden xl:block">
+        <aside className="hidden">
           <div className="sticky top-24 space-y-4">
             <Panel className="p-4">
               <p className="mb-1 flex items-center gap-1.5 text-sm font-bold text-navy"><Target size={15} className="text-[#ee4d2d]" />Misi</p>
@@ -493,12 +659,14 @@ function Publish() {
           </div>
 
           <Section id="info" sref={(el) => { refs.current["info"] = el; }} issues={tried ? sectionProblems("info") : []} title="Informasi Produk">
-            <Row label="Ambil dari produk" hint="Opsional: isi otomatis dari produk Pesanin.">
-              <Select className="input h-10" searchable value={productId} onChange={(e) => setProductId(e.target.value)}>
-                <option value="">— Isi manual —</option>
-                {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </Select>
-            </Row>
+            {!collectId && (
+              <Row label="Ambil dari produk" hint="Opsional: isi otomatis dari produk Pesanin.">
+                <Select className="input h-10" searchable value={productId} onChange={(e) => setProductId(e.target.value)}>
+                  <option value="">— Isi manual —</option>
+                  {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </Select>
+              </Row>
+            )}
             <Row label="Media Produk" req hint="Foto wajib. Video opsional dan akan diproses (transcoding) oleh Shopee sebelum produk tayang.">
               <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_220px]">
                 <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
@@ -506,7 +674,7 @@ function Publish() {
                   <div className="flex flex-wrap gap-2">
                     {images.map((im, i) => (
                       <div key={im.id} className="group relative h-24 w-24 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                        <button type="button" onClick={() => setEditing(i)} className="block h-full w-full" title="Klik untuk edit foto"><img src={im.url} alt="" className="h-full w-full object-cover" /></button>
+                        <button type="button" onClick={() => setEditing(i)} className="block h-full w-full" title="Klik untuk edit foto"><img referrerPolicy="no-referrer" src={im.url} alt="" className="h-full w-full object-cover" /></button>
                         {i === 0 && <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-[10px] font-semibold text-white">Foto Sampul</span>}
                         <div className="absolute right-1 top-1 hidden gap-1 group-hover:flex">
                           {i > 0 && <button onClick={() => setImages([im, ...images.filter((x) => x.id !== im.id)])} className="rounded-md bg-white/90 px-1 text-[10px] font-semibold text-navy" title="Jadikan sampul">Sampul</button>}
@@ -532,7 +700,7 @@ function Publish() {
                       onSave={async (file) => {
                         const fd = new FormData();
                         fd.append("files[]", file);
-                        const [added] = await api<Img[]>("/marketplace/publish/images", { method: "POST", body: fd });
+                        const [added] = await postImages(fd);
                         if (!added) throw new Error("Upload foto gagal");
                         const at = editing;
                         setImages((list) => list.map((x, k) => (k === at ? added : x)));
@@ -547,7 +715,7 @@ function Publish() {
                     <div className="group relative overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
                       {videoPreview ? <video src={videoPreview} className="aspect-video w-full object-cover" controls preload="metadata" /> : <div className="grid aspect-video place-items-center text-white"><Film size={28} /></div>}
                       <button type="button" onClick={() => { if (videoPreview) URL.revokeObjectURL(videoPreview); setVideoPreview(""); setVideo(null); }} className="absolute right-2 top-2 rounded-md bg-white/90 p-1.5 text-rose-600 shadow" aria-label="Hapus video"><Trash2 size={14} /></button>
-                      <div className="bg-white px-2.5 py-2"><p className="truncate text-xs font-medium text-slate-700">{video.name}</p><p className="mt-0.5 flex items-center gap-1 text-[11px] text-emerald-600"><CheckCircle2 size={12} />Upload selesai · diproses Shopee</p></div>
+                      <div className="bg-white px-2.5 py-2"><p className="truncate text-xs font-medium text-slate-700">{video.name}</p>{isPending(video.video_upload_id) ? <p className="mt-0.5 text-[11px] text-slate-500">Video sumber · diunggah ke Shopee saat diterbitkan</p> : <p className="mt-0.5 flex items-center gap-1 text-[11px] text-emerald-600"><CheckCircle2 size={12} />Upload selesai · diproses Shopee</p>}</div>
                     </div>
                   ) : (
                     <label className={`flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-4 text-center transition hover:border-[#ee4d2d] hover:bg-orange-50 ${uploadingVideo ? "pointer-events-none opacity-70" : ""}`}>
@@ -573,7 +741,7 @@ function Publish() {
                 </div>
               ) : (
                 <button type="button" disabled={!cats} onClick={() => setCatOpen(true)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-3 text-left transition hover:border-[#ee4d2d] hover:bg-orange-50 disabled:cursor-wait disabled:opacity-60">
-                  <span className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[#ee4d2d] shadow-sm"><FolderTree size={17} /></span><span><b className="block text-sm text-slate-700">{cats ? "Pilih kategori produk" : "Memuat kategori…"}</b><span className="text-xs text-slate-400">Telusuri kategori bertingkat atau cari berdasarkan nama</span></span></span>
+                  <span className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[#ee4d2d] shadow-sm"><FolderTree size={17} /></span><span><b className="block text-sm text-slate-700">{cats ? "Pilih kategori produk" : shopeeOff ? "Kategori Shopee belum bisa dimuat" : "Memuat kategori…"}</b><span className="text-xs text-slate-400">Telusuri kategori bertingkat atau cari berdasarkan nama</span></span></span>
                   <ChevronRight size={18} className="shrink-0 text-slate-400" />
                 </button>
               )}
@@ -589,13 +757,31 @@ function Publish() {
               {gtinRule !== "Mandatory" && <label className="mt-2 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={noGtin} onChange={(e) => setNoGtin(e.target.checked)} />Produk tanpa GTIN</label>}
             </Row>
             <Row label="Deskripsi Produk" req>
-              <div className="relative"><textarea className="input min-h-44 py-2" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Jelaskan bahan, ukuran, cara pakai, isi paket, dan garansi produk." />
-                <span className="absolute bottom-2 right-3 text-xs text-slate-400">{desc.length}/{lim?.description_max ?? 3000}</span></div>
+              {(() => {
+                const max = lim?.description_max ?? 3000;
+                const short = desc.trim().length > 0 && desc.trim().length < 20;
+                const bad = short || (tried && !desc.trim());
+                return (
+                  <div>
+                    <textarea className={`input min-h-56 w-full py-3 leading-relaxed ${bad ? "border-rose-500 focus:border-rose-500" : ""}`} maxLength={max} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Jelaskan bahan, ukuran, cara pakai, isi paket, dan garansi produk." />
+                    <div className="mt-1 flex items-start justify-between gap-3 text-xs">
+                      <span className="text-rose-600">{short ? "Deskripsi produk terlalu singkat. Mohon masukkan min. 20 karakter." : bad ? "Deskripsi produk wajib diisi." : ""}</span>
+                      <span className="shrink-0 text-slate-400">{desc.length}/{max}</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-orange-50/70 px-4 py-3">
+                      <span className="flex items-center gap-2 text-sm font-semibold text-[#ee4d2d]"><span className="text-lg">✦</span>Membantu untuk mendapatkan deskripsi yang lebih baik</span>
+                      <button type="button" onClick={aiDescribe} disabled={aiBusy || name.trim().length < 3} className="flex h-9 items-center gap-2 rounded-lg border border-[#ee4d2d] bg-white px-4 text-sm font-semibold text-[#ee4d2d] disabled:opacity-50">{aiBusy && <Loader2 size={14} className="animate-spin" />}Deskripsi AI</button>
+                    </div>
+                    {aiErr && <p className="mt-2 text-xs text-rose-600">{aiErr}</p>}
+                  </div>
+                );
+              })()}
             </Row>
           </Section>
 
-          <Section id="spec" sref={(el) => { refs.current["spec"] = el; }} issues={tried ? sectionProblems("spec") : []} title="Spesifikasi" sub="Lengkapi spesifikasi produk agar mudah ditemukan pembeli.">
+          <Section id="spec" sref={(el) => { refs.current["spec"] = el; }} issues={tried ? sectionProblems("spec") : []} title="Spesifikasi" sub={collectId ? undefined : "Lengkapi spesifikasi produk agar mudah ditemukan pembeli."}>
             {!cat ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">Pilih kategori dulu untuk mengisi spesifikasi.</p>
+              : !info && (infoErr || shopeeOff) ? <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-800">Spesifikasi untuk kategori ini diambil dari Shopee dan belum bisa dimuat ({(infoErr || shopeeOff).replace(/\.+$/, "")}). Spesifikasi hasil koleksi tetap tersimpan dan terisi otomatis begitu toko Shopee terhubung.</p>
               : !info ? <p className="flex items-center gap-2 text-sm text-slate-400"><Loader2 size={15} className="animate-spin" />Memuat atribut…</p>
                 : <>
                   <div>
@@ -645,7 +831,7 @@ function Publish() {
                                 {ti === 0 && oi < t.options.length && (
                                   optImg ? (
                                     <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
-                                      <img src={optImg.url} alt="" className="h-full w-full object-cover" />
+                                      <img referrerPolicy="no-referrer" src={optImg.url} alt="" className="h-full w-full object-cover" />
                                       <button
                                         type="button"
                                         onClick={() => setTiers((cur) => cur.map((x, j) => {
@@ -681,32 +867,10 @@ function Publish() {
             </Row>
 
             {hasVariants ? (
-              <Row label="Daftar Variasi" req hint="Kolom HPP hanya disimpan di Pesanin (tidak dikirim ke Shopee).">
-                <div className="mb-2 flex flex-wrap gap-2">
-                  <input type="number" className="input h-9 w-32" placeholder="Harga" value={bulk.price} onChange={(e) => setBulk({ ...bulk, price: e.target.value })} />
-                  <input type="number" className="input h-9 w-24" placeholder="Stok" value={bulk.stock} onChange={(e) => setBulk({ ...bulk, stock: e.target.value })} />
-                  <input type="number" className="input h-9 w-32" placeholder="HPP (Pesanin)" value={bulk.cost_price} onChange={(e) => setBulk({ ...bulk, cost_price: e.target.value })} />
-                  <input className="input h-9 w-32" placeholder="SKU Variasi" value={bulk.sku} onChange={(e) => setBulk({ ...bulk, sku: e.target.value })} />
-                  <button onClick={() => { setModels(models.map((m) => ({ ...m, ...(bulk.price ? { price: +bulk.price } : {}), ...(bulk.stock ? { stock: +bulk.stock } : {}), ...(bulk.cost_price ? { cost_price: +bulk.cost_price } : {}), ...(bulk.sku ? { sku: bulk.sku } : {}) }))); setBulk({ price: "", stock: "", cost_price: "", sku: "" }); }}
-                    className="h-9 rounded-lg bg-[#ee4d2d] px-4 text-sm font-semibold text-white">Terapkan ke Semua</button>
-                </div>
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full min-w-[660px] text-sm">
-                    <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{liveTiers.map((t) => <th key={t.name} className="px-3 py-2">{t.name || "Variasi"}</th>)}<th className="px-3 py-2">* Harga</th><th className="px-3 py-2">* Stok</th><th className="px-3 py-2">HPP (Pesanin)</th><th className="px-3 py-2">SKU Variasi</th></tr></thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {models.map((m, i) => (
-                        <tr key={m.index.join("-")}>
-                          {m.index.map((oi, k) => <td key={k} className="px-3 py-2 font-medium text-slate-700">{liveTiers[k]?.options[oi]}</td>)}
-                          <td className="px-2 py-1.5"><div className="relative"><span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span><input type="number" className="input h-9 pl-8" value={m.price || ""} onChange={(e) => setModels(models.map((x, j) => j === i ? { ...x, price: +e.target.value } : x))} /></div></td>
-                          <td className="px-2 py-1.5"><input type="number" className="input h-9" value={m.stock} onChange={(e) => setModels(models.map((x, j) => j === i ? { ...x, stock: +e.target.value } : x))} /></td>
-                          <td className="px-2 py-1.5"><div className="relative"><span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span><input type="number" className="input h-9 pl-8" placeholder="Opsional" value={m.cost_price || ""} onChange={(e) => setModels(models.map((x, j) => j === i ? { ...x, cost_price: +e.target.value || undefined } : x))} /></div></td>
-                          <td className="px-2 py-1.5"><input className="input h-9" placeholder="SKU Variasi" value={m.sku} onChange={(e) => setModels(models.map((x, j) => j === i ? { ...x, sku: e.target.value } : x))} /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Row>
+              <div>
+                <p className="mb-2 text-sm font-medium text-slate-700"><span className="text-rose-500">* </span>Daftar Variasi <span className="font-normal text-slate-400">· HPP hanya disimpan di Pesanin, tidak dikirim ke Shopee</span></p>
+                <VariantTable tiers={liveTiers} optionImages={tiers[0]?.option_images} models={models} setModels={setModels} bulk={bulk} setBulk={setBulk} />
+              </div>
             ) : (
               <>
                 <Row label="Harga" req><div className="relative max-w-xs"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">Rp</span><input type="number" className="input h-10 pl-9" placeholder="Masukkan" value={price || ""} onChange={(e) => setPrice(+e.target.value)} /></div></Row>
@@ -715,23 +879,45 @@ function Publish() {
               </>
             )}
 
-            <Row label="Grosir" hint={!samePrice ? "Harga grosir hanya bisa dipakai jika harga semua variasi sama." : "Harga lebih murah untuk pembelian dalam jumlah banyak."}>
-              {wholesale.length > 0 && (
-                <div className="mb-2 space-y-2">
-                  {wholesale.map((w, i) => (
-                    <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="w-16 text-xs text-slate-500">Tingkat {i + 1}</span>
-                      <input type="number" className="input h-9 w-24" placeholder="Min" value={w.min || ""} onChange={(e) => setWholesale(wholesale.map((x, j) => j === i ? { ...x, min: +e.target.value } : x))} />
-                      <span className="text-slate-400">–</span>
-                      <input type="number" className="input h-9 w-24" placeholder="Maks" value={w.max || ""} onChange={(e) => setWholesale(wholesale.map((x, j) => j === i ? { ...x, max: +e.target.value } : x))} />
-                      <div className="relative"><span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span><input type="number" className="input h-9 w-36 pl-8" placeholder="Harga satuan" value={w.price || ""} onChange={(e) => setWholesale(wholesale.map((x, j) => j === i ? { ...x, price: +e.target.value } : x))} /></div>
-                      <button onClick={() => setWholesale(wholesale.filter((_, j) => j !== i))} className="p-1 text-slate-400 hover:text-rose-600" aria-label="Hapus tingkat"><Trash2 size={14} /></button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {wholesale.length < 5 && <button disabled={!samePrice} onClick={() => { const last = wholesale[wholesale.length - 1]; setWholesale([...wholesale, { min: last ? last.max + 1 : 2, max: last ? last.max + 10 : 10, price: 0 }]); }}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 text-sm text-slate-600 hover:border-[#ee4d2d] hover:text-[#ee4d2d] disabled:opacity-50"><Plus size={14} />Tambah Harga Grosir</button>}
+            <Row label="Maks. Jumlah Pembelian" hint="Batas jumlah barang per pesanan untuk setiap pembeli.">
+              <div className="flex flex-wrap gap-2">
+                <Select className="input h-10 w-full max-w-xs" value={maxPurchase ? "limit" : "none"} onChange={(e) => setMaxPurchase(e.target.value === "limit" ? maxPurchase || 10 : 0)}>
+                  <option value="none">Tanpa Batas</option>
+                  <option value="limit">Atur batas per pesanan</option>
+                </Select>
+                {maxPurchase > 0 && <div className="relative w-40"><input type="number" min={1} className="input h-10 w-full pr-12" value={maxPurchase} onChange={(e) => setMaxPurchase(Math.max(1, +e.target.value))} /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">barang</span></div>}
+              </div>
+            </Row>
+            <Row label="Grosir" hint={!samePrice ? "Harga grosir hanya bisa dipakai jika harga semua variasi sama." : "Harga grosir akan disembunyikan ketika produk dalam promosi Kombo Hemat & Paket Diskon."}>
+              <div className={`overflow-x-auto rounded-xl border border-slate-200 ${!samePrice ? "opacity-60" : ""}`}>
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead className="bg-slate-50 text-center text-xs font-semibold text-slate-600">
+                    <tr className="divide-x divide-slate-200"><th className="w-28 px-3 py-2.5">No.</th><th className="px-3 py-2.5">Jumlah Min.</th><th className="px-3 py-2.5">Jumlah Maks.</th><th className="px-3 py-2.5">Harga Satuan</th><th className="w-16 px-3 py-2.5">Aksi</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {wholesale.map((w, i) => (
+                      <tr key={i} className="divide-x divide-slate-200">
+                        <td className="px-3 py-3 text-center text-slate-700">Harga Grosir {i + 1}</td>
+                        <td className="px-3 py-3"><input type="number" min={2} className="input h-9 w-full" placeholder="Min." value={w.min || ""} onChange={(e) => setWholesale(wholesale.map((x, j) => (j === i ? { ...x, min: +e.target.value } : x)))} /></td>
+                        <td className="px-3 py-3"><input type="number" min={2} className="input h-9 w-full" placeholder="Maks." value={w.max || ""} onChange={(e) => setWholesale(wholesale.map((x, j) => (j === i ? { ...x, max: +e.target.value } : x)))} /></td>
+                        <td className="px-3 py-3"><div className="relative"><span className="absolute left-2.5 top-1/2 -translate-y-1/2 border-r border-slate-200 pr-2 text-xs text-slate-400">Rp</span><input type="number" min={100} className="input h-9 w-full pl-11" placeholder="Harga Satuan" value={w.price || ""} onChange={(e) => setWholesale(wholesale.map((x, j) => (j === i ? { ...x, price: +e.target.value } : x)))} /></div>
+                          {w.price > 0 && basePrice > 0 && w.price >= basePrice && <p className="mt-1 text-[11px] text-rose-600">Harus lebih murah dari harga normal.</p>}</td>
+                        <td className="px-3 py-3 text-center"><button type="button" onClick={() => setWholesale(wholesale.filter((_, j) => j !== i))} className="p-1 text-slate-500 hover:text-rose-600" aria-label="Hapus harga grosir"><Trash2 size={16} /></button></td>
+                      </tr>
+                    ))}
+                    {wholesale.length < 5 && (
+                      <tr className="divide-x divide-slate-200">
+                        <td className="px-3 py-3 text-center text-slate-700">Harga Grosir {wholesale.length + 1}</td>
+                        <td colSpan={3} className="px-3 py-3">
+                          <button type="button" disabled={!samePrice} onClick={() => { const last = wholesale[wholesale.length - 1]; setWholesale([...wholesale, { min: last ? last.max + 1 : 2, max: last ? last.max + 10 : 10, price: 0 }]); }}
+                            className="flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-4 text-sm font-semibold text-[#ee4d2d] hover:border-[#ee4d2d] disabled:cursor-not-allowed"><Plus size={15} />Tambah Harga Grosir</button>
+                        </td>
+                        <td />
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </Row>
           </Section>
 
@@ -807,21 +993,25 @@ function Publish() {
         </div>
 
         {/* Preview + Toko tujuan */}
-        <aside className="space-y-5 xl:col-start-2 2xl:col-start-auto">
-          <div className="space-y-5 2xl:sticky 2xl:top-24">
+        <aside className="space-y-5">
+          <div className="space-y-5 xl:sticky xl:top-20 xl:max-h-[calc(100vh-10rem)] xl:overflow-y-auto xl:pb-2 [scrollbar-width:thin]">
+            {(
+              <Panel className="p-4">
+                <p className="mb-1 flex items-center gap-1.5 text-sm font-bold text-navy"><Target size={15} className="text-[#ee4d2d]" />Kelengkapan</p>
+                <p className="mb-3 text-xs text-slate-500">{mission.filter(([, ok]) => ok).length} dari {mission.length} selesai</p>
+                <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(mission.filter(([, ok]) => ok).length / Math.max(1, mission.length)) * 100}%` }} /></div>
+                <ul className="space-y-2 text-xs">
+                  {mission.map(([t, ok]) => <li key={t} className={`flex items-start gap-2 ${ok ? "text-slate-400" : "text-slate-700"}`}>{ok ? <CheckCircle2 size={14} className="mt-px shrink-0 text-emerald-500" /> : <Circle size={14} className="mt-px shrink-0 text-slate-300" />}{t}</li>)}
+                </ul>
+              </Panel>
+            )}
             <Panel className="p-4">
-              <p className="mb-3 text-sm font-bold text-navy">Preview</p>
-              <div className="mx-auto max-w-[260px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="aspect-square bg-slate-100">{images[0] ? <img src={images[0].url} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-slate-300"><ImagePlus size={36} /></div>}</div>
-                {images.length > 1 && <div className="flex gap-1 overflow-x-auto p-1.5">{images.slice(1, 6).map((im) => <img key={im.id} src={im.url} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />)}</div>}
-                <div className="space-y-1.5 p-3">
-                  <p className="text-base font-bold text-[#ee4d2d]">{basePrice ? priceLabel : "Rp -"}</p>
-                  <p className="line-clamp-2 text-sm text-slate-800">{name || "Nama produk"}</p>
-                  {wholesale.length > 0 && samePrice && <p className="text-[11px] text-[#ee4d2d]">Grosir mulai {rupiah(Math.min(...wholesale.map((w) => w.price || basePrice)))}</p>}
-                  {liveTiers.map((t) => <div key={t.name} className="flex flex-wrap gap-1"><span className="mr-1 text-[11px] text-slate-400">{t.name}</span>{t.options.slice(0, 6).map((o) => <span key={o} className="rounded border border-slate-200 px-1.5 text-[11px] text-slate-600">{o}</span>)}</div>)}
-                  <p className="text-[11px] text-slate-400">Stok {totalStock}{preOrder ? ` · Pre-order ${dts} hari` : ""}{condition === "USED" ? " · Bekas" : ""}</p>
-                </div>
-              </div>
+              <p className="text-sm font-bold text-navy">Preview</p>
+              <p className="mb-3 text-xs text-slate-500">Rincian Produk</p>
+              <PhonePreview images={images} name={name} desc={desc} priceLabel={basePrice ? priceLabel : ""} tiers={liveTiers} optionImages={tiers[0]?.option_images}
+                shopName={shops?.find((x) => picked.includes(x.id))?.name ?? shops?.[0]?.name ?? "Nama Toko"}
+                specs={[info?.brands.list.find((b) => b.id === brandId)?.name ? "Merek" : "", ...(info?.attributes ?? []).filter((x) => answers[x.id]?.value_ids?.length || answers[x.id]?.text).map((x) => x.name)].filter(Boolean)}
+                wholesaleFrom={wholesale.length > 0 && samePrice ? Math.min(...wholesale.map((w) => w.price || basePrice)) : 0} />
             </Panel>
 
             <Panel className="p-4">
@@ -895,10 +1085,10 @@ function Publish() {
               })}
             </ul>
             {success.some(({ r }) => r.shopee_status && r.shopee_status !== "NORMAL") && <p className="text-xs text-slate-500">Produk yang belum &quot;Tayang&quot; ada di Seller Centre → Produk Saya, tab Sedang Diperiksa / Diarsipkan / Pelanggaran.</p>}
-            {countdown !== null && <p className="text-xs text-slate-400">Kembali ke daftar produk dalam {countdown} detik…</p>}
+            {countdown !== null && <p className="text-xs text-slate-400">{queue.length ? `Lanjut ke produk koleksi berikutnya (${queue.length} tersisa)` : collectId ? "Kembali ke Kotak Koleksi" : "Kembali ke daftar produk"} dalam {countdown} detik…</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <button onClick={() => window.location.assign("/marketplace/publish")} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">Tambah Produk Lain</button>
-              <button onClick={() => router.push("/marketplace/products")} className="h-10 rounded-lg bg-[#ee4d2d] px-5 text-sm font-semibold text-white hover:bg-[#d73f22]">Kembali ke Daftar Produk</button>
+              <button onClick={() => window.location.assign(nextUrl)} className="h-10 rounded-lg bg-[#ee4d2d] px-5 text-sm font-semibold text-white hover:bg-[#d73f22]">{queue.length ? `Produk Berikutnya (${queue.length})` : collectId ? "Kembali ke Kotak Koleksi" : "Kembali ke Daftar Produk"}</button>
             </div>
           </div>
         </Dialog>
@@ -909,12 +1099,173 @@ function Publish() {
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
           {tried && problems.length > 0 && <button onClick={() => go(problems[0][0])} className="mr-auto truncate text-left text-xs text-rose-600">{problems[0][1]}{problems.length > 1 && ` (+${problems.length - 1} lagi)`}</button>}
           {failed.length > 0 && !running && <button onClick={() => publish(schedule ? "UNLIST" : "NORMAL", failed)} className="flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-navy"><RotateCcw size={15} />Ulangi yang gagal</button>}
-          <Link href="/marketplace/products" className="hidden h-10 items-center rounded-lg border border-slate-200 px-4 sm:flex text-sm font-medium text-slate-700 hover:bg-slate-50">Kembali</Link>
+          <Link href={collectId ? "/marketplace/collect" : "/marketplace/products"} className="hidden h-10 items-center rounded-lg border border-slate-200 px-4 sm:flex text-sm font-medium text-slate-700 hover:bg-slate-50">Kembali</Link>
+          {collectId > 0 && <button onClick={saveCollect} disabled={savingCollect || running || uploading || uploadingVideo} className="flex h-10 items-center gap-2 rounded-lg border border-[#ee4d2d] px-4 text-sm font-semibold text-[#ee4d2d] disabled:opacity-50">{savingCollect && <Loader2 size={15} className="animate-spin" />}Simpan ke Koleksi</button>}
           <button onClick={() => publish("UNLIST")} disabled={running || uploading || uploadingVideo || allDone} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Simpan & Arsipkan</button>
           <button onClick={() => publish("NORMAL")} disabled={running || uploading || uploadingVideo || allDone} className="flex h-10 items-center gap-2 rounded-lg bg-[#ee4d2d] px-5 text-sm font-semibold text-white hover:bg-[#d73f22] disabled:opacity-50">
             {running && <Loader2 size={15} className="animate-spin" />}{running ? "Menyimpan…" : allDone ? "Tersimpan" : schedule ? "Simpan & Jadwalkan" : "Simpan & Tampilkan"}{picked.length > 1 && !running && !allDone ? ` (${picked.filter((id) => results[id]?.state !== "ok").length} toko)` : ""}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Preview "Rincian Produk" seperti di Seller Centre: tampilan halaman produk di aplikasi. */
+function PhonePreview({ images, name, desc, priceLabel, tiers, optionImages, shopName, specs, wholesaleFrom }: {
+  images: Img[]; name: string; desc: string; priceLabel: string; tiers: { name: string; options: string[] }[]; optionImages?: (Img | null)[];
+  shopName: string; specs: string[]; wholesaleFrom: number;
+}) {
+  const [at, setAt] = useState(0);
+  const cur = images[Math.min(at, Math.max(0, images.length - 1))];
+  const variants = tiers.length ? tiers.reduce((n, t) => n * t.options.length, 1) : 0;
+  const thumbs = (tiers[0]?.options ?? []).map((_, i) => optionImages?.[i]?.url).filter(Boolean).slice(0, 5) as string[];
+  return (
+    <div>
+      <div className="mx-auto max-w-[280px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="max-h-[440px] overflow-y-auto">
+          <div className="relative aspect-square bg-slate-100">
+            {cur ? <img referrerPolicy="no-referrer" src={cur.url} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-slate-300"><ImagePlus size={36} /></div>}
+            {images.length > 1 && <>
+              <button type="button" onClick={() => setAt((a) => (a - 1 + images.length) % images.length)} className="absolute inset-y-0 left-0 w-1/3" aria-label="Foto sebelumnya" />
+              <button type="button" onClick={() => setAt((a) => (a + 1) % images.length)} className="absolute inset-y-0 right-0 w-1/3" aria-label="Foto berikutnya" />
+            </>}
+            <span className="absolute bottom-2 right-2 rounded-full bg-black/40 px-2 text-[11px] text-white">{images.length ? Math.min(at, images.length - 1) + 1 : 0}/{images.length}</span>
+          </div>
+          <div className="space-y-2 p-3">
+            <p className="text-xs text-slate-500">{variants} Variasi Tersedia</p>
+            {variants > 0 && <div className="flex gap-1">{thumbs.length ? thumbs.map((u) => <img referrerPolicy="no-referrer" key={u} src={u} alt="" className="h-8 w-8 rounded border border-slate-200 object-cover" />) : tiers[0].options.slice(0, 4).map((o) => <span key={o} className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600">{o}</span>)}</div>}
+            <p className="text-lg font-semibold text-[#ee4d2d]">{priceLabel || "--.---"}</p>
+            {wholesaleFrom > 0 && <p className="text-[11px] text-[#ee4d2d]">Grosir mulai {rupiah(wholesaleFrom)}</p>}
+            <p className="line-clamp-2 text-sm text-slate-800">{name || "Nama produk"}</p>
+          </div>
+          <div className="h-2 bg-slate-100" />
+          <div className="flex items-center justify-between gap-2 px-3 py-3">
+            <span className="flex min-w-0 items-center gap-2"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-orange-100 text-xs font-bold text-[#ee4d2d]">{shopName.slice(0, 1).toUpperCase()}</span><b className="truncate text-sm text-slate-800">{shopName}</b></span>
+            <span className="shrink-0 rounded border border-[#ee4d2d]/50 px-2 py-0.5 text-xs text-[#ee4d2d]">Kunjungi</span>
+          </div>
+          <div className="h-2 bg-slate-100" />
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-3 text-sm">
+            <b className="text-slate-800">Spesifikasi</b><span className="flex min-w-0 items-center gap-1 text-xs text-slate-500"><span className="truncate">{specs.length ? specs.join(", ") : "Merek, …"}</span><ChevronRight size={14} className="shrink-0" /></span>
+          </div>
+          <div className="space-y-2 px-3 py-3">
+            <b className="text-sm text-slate-800">Deskripsi</b>
+            {desc.trim() ? <p className="line-clamp-6 whitespace-pre-line text-xs text-slate-600">{desc}</p> : <><div className="h-3 rounded bg-slate-100" /><div className="h-3 rounded bg-slate-100" /></>}
+          </div>
+        </div>
+        <div className="grid grid-cols-[1fr_1fr_2fr] text-white">
+          <span className="grid h-11 place-items-center bg-[#26aa99]"><MessageCircle size={18} /></span>
+          <span className="grid h-11 place-items-center border-l border-white/30 bg-[#26aa99]"><ShoppingCart size={18} /></span>
+          <span className="grid h-11 place-items-center bg-[#ee4d2d] text-sm">Beli Sekarang</span>
+        </div>
+      </div>
+      <p className="mt-2 text-center text-[11px] text-slate-400">Hanya untuk referensi saja, tampilan di aplikasi mungkin akan sedikit berbeda.</p>
+    </div>
+  );
+}
+
+/** Daftar Variasi seperti Seller Centre: atur sekaligus, baris dikelompokkan per opsi variasi pertama (dengan fotonya). */
+function VariantTable({ tiers, optionImages, models, setModels, bulk, setBulk }: {
+  tiers: { name: string; options: string[] }[]; optionImages?: (Img | null)[]; models: Model[]; setModels: (m: Model[]) => void;
+  bulk: { price: string; stock: string; cost_price: string; sku: string }; setBulk: (b: { price: string; stock: string; cost_price: string; sku: string }) => void;
+}) {
+  const set = (i: number, patch: Partial<Model>) => setModels(models.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const apply = () => {
+    setModels(models.map((m) => ({ ...m, ...(bulk.price ? { price: +bulk.price } : {}), ...(bulk.stock ? { stock: +bulk.stock } : {}), ...(bulk.cost_price ? { cost_price: +bulk.cost_price } : {}), ...(bulk.sku ? { sku: bulk.sku } : {}) })));
+    setBulk({ price: "", stock: "", cost_price: "", sku: "" });
+  };
+  const optLabel = (m: Model) => m.index.map((oi, k) => tiers[k]?.options[oi]).filter(Boolean);
+  const span = (i: number) => { if (tiers.length < 2) return 1; if (i > 0 && models[i - 1].index[0] === models[i].index[0]) return 0; let n = 1; while (models[i + n] && models[i + n].index[0] === models[i].index[0]) n++; return n; };
+  const prices = models.map((m) => m.price).filter((p) => p > 0);
+  const total = models.reduce((t, m) => t + (m.stock || 0), 0);
+  const money = (v: number | undefined, on: (n: number) => void, ph = "0") => (
+    <div className="relative"><span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
+      <input type="number" min={0} className="input h-9 w-full pl-8 text-right tabular-nums" placeholder={ph} value={v || ""} onChange={(e) => on(+e.target.value)} /></div>
+  );
+  const margin = (m: Model) => (m.price > 0 && m.cost_price ? Math.round(((m.price - m.cost_price) / m.price) * 100) : null);
+  const thumb = (oi: number) => optionImages?.[oi]?.url;
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200">
+      {/* Atur sekaligus */}
+      <div className="grid gap-2 border-b border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto]">
+        <p className="text-xs font-semibold text-slate-600 sm:col-span-5">Atur sekaligus untuk {models.length} variasi</p>
+        {money(+bulk.price || undefined, (n) => setBulk({ ...bulk, price: n ? String(n) : "" }), "Harga")}
+        <input type="number" min={0} className="input h-9 text-right tabular-nums" placeholder="Stok" value={bulk.stock} onChange={(e) => setBulk({ ...bulk, stock: e.target.value })} />
+        {money(+bulk.cost_price || undefined, (n) => setBulk({ ...bulk, cost_price: n ? String(n) : "" }), "HPP")}
+        <input className="input h-9" placeholder="SKU" value={bulk.sku} onChange={(e) => setBulk({ ...bulk, sku: e.target.value })} />
+        <button type="button" onClick={apply} disabled={!bulk.price && !bulk.stock && !bulk.cost_price && !bulk.sku} className="h-9 rounded-lg bg-[#ee4d2d] px-4 text-sm font-semibold text-white disabled:opacity-40">Terapkan</button>
+      </div>
+
+      {/* Desktop */}
+      <div className="hidden max-h-[560px] overflow-auto sm:block">
+        <table className="w-full min-w-[780px] table-fixed text-sm">
+          <thead className="sticky top-0 z-10 bg-white text-left text-xs font-semibold text-slate-500 shadow-[0_1px_0_#e2e8f0]">
+            <tr>
+              {tiers.map((t, k) => <th key={k} className={`px-3 py-2.5 ${k === 0 ? "w-[170px]" : ""}`}>{t.name || `Variasi ${k + 1}`}</th>)}
+              <th className="w-[150px] whitespace-nowrap px-2 py-2.5"><span className="text-rose-500">*</span> Harga</th>
+              <th className="w-[96px] whitespace-nowrap px-2 py-2.5"><span className="text-rose-500">*</span> Stok</th>
+              <th className="w-[150px] px-2 py-2.5">HPP</th>
+              <th className="w-[130px] px-2 py-2.5">SKU</th>
+            </tr>
+          </thead>
+          <tbody>
+            {models.map((m, i) => {
+              const rs = span(i);
+              const first = tiers.length < 2 || rs > 0;
+              return (
+                <tr key={m.index.join("-")} className={`${first ? "border-t border-slate-200" : "border-t border-slate-100"} hover:bg-orange-50/30`}>
+                  {tiers.length > 1 && rs > 0 && (
+                    <td rowSpan={rs} className="border-r border-slate-100 bg-slate-50/60 px-3 py-2 align-top">
+                      <div className="flex items-center gap-2">
+                        {thumb(m.index[0]) && <img referrerPolicy="no-referrer" src={thumb(m.index[0])} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" />}
+                        <span className="line-clamp-2 font-medium text-navy">{tiers[0].options[m.index[0]]}</span>
+                      </div>
+                    </td>
+                  )}
+                  {(tiers.length > 1 ? m.index.slice(1) : m.index).map((oi, k) => (
+                    <td key={k} className="px-3 py-2 text-slate-700">
+                      <div className="flex items-center gap-2">
+                        {tiers.length < 2 && thumb(oi) && <img referrerPolicy="no-referrer" src={thumb(oi)} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" />}
+                        <span className="line-clamp-2">{tiers[tiers.length > 1 ? k + 1 : k]?.options[oi]}</span>
+                      </div>
+                    </td>
+                  ))}
+                  <td className="px-2 py-1.5">{money(m.price, (n) => set(i, { price: n }))}</td>
+                  <td className="px-2 py-1.5"><input type="number" min={0} className="input h-9 w-full text-right tabular-nums" value={m.stock} onChange={(e) => set(i, { stock: +e.target.value })} /></td>
+                  <td className="px-2 py-1.5">
+                    {money(m.cost_price, (n) => set(i, { cost_price: n || undefined }), "Opsional")}
+                    {margin(m) !== null && <p className={`mt-0.5 text-right text-[10px] ${margin(m)! < 10 ? "text-rose-600" : "text-emerald-600"}`}>Margin {margin(m)}%</p>}
+                  </td>
+                  <td className="px-2 py-1.5"><input className="input h-9 w-full" placeholder="SKU" value={m.sku} onChange={(e) => set(i, { sku: e.target.value })} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* HP */}
+      <div className="divide-y divide-slate-100 sm:hidden">
+        {models.map((m, i) => (
+          <div key={m.index.join("-")} className="space-y-2 p-3">
+            <div className="flex items-center gap-2">
+              {thumb(m.index[0]) && <img referrerPolicy="no-referrer" src={thumb(m.index[0])} alt="" className="h-8 w-8 rounded object-cover" />}
+              <b className="text-sm text-navy">{optLabel(m).join(" · ")}</b>
+            </div>
+            <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
+              <label className="text-[11px] text-slate-500">Harga{money(m.price, (n) => set(i, { price: n }))}</label>
+              <label className="text-[11px] text-slate-500">Stok<input type="number" min={0} className="input h-9 w-full text-right" value={m.stock} onChange={(e) => set(i, { stock: +e.target.value })} /></label>
+              <label className="text-[11px] text-slate-500">HPP{money(m.cost_price, (n) => set(i, { cost_price: n || undefined }), "Opsional")}</label>
+              <label className="text-[11px] text-slate-500">SKU<input className="input h-9 w-full" value={m.sku} onChange={(e) => set(i, { sku: e.target.value })} /></label>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+        <span>{models.length} variasi · total stok <b className="text-navy">{total.toLocaleString("id-ID")}</b></span>
+        {prices.length > 0 && <span>Harga {rupiah(Math.min(...prices))}{Math.max(...prices) !== Math.min(...prices) ? ` – ${rupiah(Math.max(...prices))}` : ""}</span>}
       </div>
     </div>
   );
