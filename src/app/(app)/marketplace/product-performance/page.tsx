@@ -213,27 +213,27 @@ export default function ShopeeProductPerformancePage() {
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Panel className="p-4">
+        <Panel className="min-w-0 p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Dilihat (30 Hari Shopee)</span>
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
               <Eye size={15} />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{num(s?.total_views ?? 0)}</p>
+          <p className="mt-2 truncate text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{num(s?.total_views ?? 0)}</p>
           <p className="mt-1 text-[11px] text-slate-400">
             Favorit: {num(s?.total_likes ?? 0)} · Rating: {s?.avg_rating ? `${s.avg_rating} ★` : "-"}
           </p>
         </Panel>
 
-        <Panel className="p-4">
+        <Panel className="min-w-0 p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Penjualan Periode Ini</span>
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
               <TrendingUp size={15} />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{rupiah(s?.period_revenue ?? 0)}</p>
+          <p className="mt-2 truncate text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{rupiah(s?.period_revenue ?? 0)}</p>
           <p className="mt-1 text-[11px] text-slate-500">
             {(s?.period_fee ?? 0) > 0 || (s?.total_ad_expense ?? 0) > 0
               ? <>Bersih <b className="text-emerald-700">{rupiah(s?.period_net ?? 0)}</b> · Admin <span className="text-rose-600">-{rupiah(s?.period_fee ?? 0)}</span>{(s?.total_ad_expense ?? 0) > 0 ? <> · Iklan <span className="text-rose-600">-{rupiah(s?.total_ad_expense ?? 0)}</span></> : null}</>
@@ -241,40 +241,40 @@ export default function ShopeeProductPerformancePage() {
           </p>
         </Panel>
 
-        <Panel className="p-4">
+        <Panel className="min-w-0 p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Produk Diiklankan</span>
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-50 text-[#ee4d2d]">
               <Megaphone size={15} />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{num(s?.advertised_count ?? 0)}</p>
+          <p className="mt-2 truncate text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{num(s?.advertised_count ?? 0)}</p>
           <p className="mt-1 text-[11px] text-slate-400">
             Dari {num(s?.total_products ?? 0)} produk tampil
           </p>
         </Panel>
 
-        <Panel className="p-4">
+        <Panel className="min-w-0 p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Biaya &amp; ROAS Iklan</span>
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
               <Heart size={15} />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{rupiah(s?.total_ad_expense ?? 0)}</p>
+          <p className="mt-2 truncate text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{rupiah(s?.total_ad_expense ?? 0)}</p>
           <p className="mt-1 text-[11px] text-indigo-600">
             Omzet Iklan: <b>{rupiah(s?.total_ad_gmv ?? 0)}</b> · ROAS <b>{(s?.total_ad_roas ?? 0).toFixed(2)}</b>
           </p>
         </Panel>
 
-        <Panel className="p-4">
+        <Panel className="min-w-0 p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Banyak Dilihat, Belum Laku</span>
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
               <AlertTriangle size={15} />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{num(s?.low_conversion_count ?? 0)}</p>
+          <p className="mt-2 truncate text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{num(s?.low_conversion_count ?? 0)}</p>
           <p className="mt-1 text-[11px] text-slate-400">
             ≥ 100 views namun 0 terjual di periode ini
           </p>
@@ -344,7 +344,73 @@ export default function ShopeeProductPerformancePage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* ===== Kartu produk (HP): angka utama + "Lihat detail" berisi semua metrik & variasi ===== */}
+          <div className="divide-y divide-slate-100 sm:hidden">
+            {pagedItems.map((item) => {
+              const variants = item.variants ?? [];
+              const St = ({ l, v, sub, c = "text-slate-800" }: { l: string; v: React.ReactNode; sub?: React.ReactNode; c?: string }) => (
+                <div className="min-w-0"><p className="text-[11px] text-slate-500">{l}</p><p className={`truncate text-sm font-semibold ${c}`}>{v}</p>{sub && <p className="truncate text-[10px] text-slate-400">{sub}</p>}</div>
+              );
+              return (
+                <div key={item.key} className="px-4 py-4">
+                  <div className="flex gap-3">
+                    {item.image ? <img src={item.image} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400"><Package size={18} /></span>}
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-[14px] font-semibold leading-snug text-slate-800">{item.name}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-400">{item.shop_name}{item.sku ? ` · ${item.sku}` : ""}</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {variants.length > 1 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{variants.length} variasi</span>}
+                        {item.is_advertised && <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${item.ad_active ? "bg-orange-50 text-[#ee4d2d]" : "bg-slate-100 text-slate-600"}`}><Megaphone size={10} />{item.ad_auto ? "Iklan Otomatis" : item.ad_active ? "Diiklankan" : "Iklan Nonaktif"}</span>}
+                        {item.needs_attention && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Perlu optimasi</span>}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3">
+                    <St l="Terjual" v={`${num(item.period_units)} unit`} sub={`${num(item.period_orders)} pesanan`} />
+                    <St l="Omzet" v={rupiah(item.period_revenue)} />
+                    <St l="Omzet bersih" v={rupiah(item.period_net ?? item.period_revenue)} c={(item.period_net ?? 0) < 0 ? "text-rose-600" : "text-emerald-700"} sub="belum dikurangi HPP" />
+                  </div>
+                  <details className="group mt-2">
+                    <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-1 py-2 text-[13px] font-semibold text-sky-600 [&::-webkit-details-marker]:hidden">
+                      <span><span className="group-open:hidden">Lihat detail</span><span className="hidden group-open:inline">Tutup detail</span>{variants.length > 0 ? ` · ${variants.length} variasi` : ""}</span>
+                      <ChevronDown size={16} className="transition group-open:rotate-180" />
+                    </summary>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border border-slate-100 p-3">
+                      <St l="Harga" v={`${rupiah(item.price_min)}${item.price_max > item.price_min ? "+" : ""}`} />
+                      <St l="Dilihat (30 hari)" v={num(item.views)} sub={item.views_7d ? `+${num(item.views_7d)} (7 hari)` : undefined} />
+                      <St l="Biaya admin" v={(item.period_fee ?? 0) > 0 ? `-${rupiah(item.period_fee ?? 0)}` : "-"} c="text-rose-600" />
+                      <St l="Biaya iklan" v={item.ad_expense > 0 ? `-${rupiah(item.ad_expense)}` : item.ad_auto ? "Otomatis" : "-"} c="text-rose-600" sub={item.ad_expense > 0 ? `${num(item.ad_clicks)} klik` : undefined} />
+                      <St l="Omzet iklan" v={item.ad_gmv > 0 ? rupiah(item.ad_gmv) : "-"} c="text-[#ee4d2d]" sub={item.ad_expense > 0 || item.ad_gmv > 0 ? `ROAS ${item.ad_roas.toFixed(2)}` : undefined} />
+                      <St l="Favorit" v={num(item.likes)} />
+                      <St l="Total terjual" v={num(item.sales)} sub={item.sales_7d ? `+${num(item.sales_7d)} (7 hari)` : undefined} />
+                      <St l="Rating" v={item.rating !== null ? `${item.rating.toFixed(1)} ★ (${num(item.comments)})` : "-"} />
+                      <St l="Stok" v={num(item.stock)} c={item.stock === 0 ? "text-rose-600" : item.stock <= 5 ? "text-amber-600" : "text-slate-800"} sub={item.has_master_stock ? "Stok master" : undefined} />
+                    </div>
+                    {variants.length > 0 && (
+                      <div className="mt-2 space-y-2">
+                        {variants.map((v) => (
+                          <div key={v.id} className="rounded-xl border border-slate-100 p-3">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <p className="min-w-0 truncate text-[13px] font-semibold text-slate-800">{v.name}</p>
+                              <span className={`shrink-0 text-xs font-semibold ${v.stock === 0 ? "text-rose-600" : v.stock <= 5 ? "text-amber-600" : "text-slate-600"}`}>Stok {num(v.stock)}</span>
+                            </div>
+                            {v.sku && <p className="font-mono text-[10px] text-slate-400">{v.sku}</p>}
+                            <div className="mt-2 grid grid-cols-3 gap-2">
+                              <St l="Harga" v={rupiah(v.price)} sub={v.cost_price ? `HPP ${rupiah(v.cost_price)}` : "HPP belum diisi"} />
+                              <St l="Terjual" v={`${num(v.period_units)} unit`} sub={rupiah(v.period_revenue)} />
+                              <St l="Bersih" v={rupiah(v.period_net ?? v.period_revenue)} c={(v.period_net ?? v.period_revenue) < 0 ? "text-rose-600" : "text-emerald-700"} sub={`Admin -${rupiah(v.period_fee ?? 0)}`} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </details>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[1140px] border-collapse text-left text-xs tabular-nums">
               <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-500">
                 <tr>
@@ -540,6 +606,7 @@ export default function ShopeeProductPerformancePage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {data && totalItems > 0 && (
           <div className="border-t border-slate-100 px-5 py-3">

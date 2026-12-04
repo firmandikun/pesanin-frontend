@@ -7,6 +7,8 @@ import { PageHead } from "@/components/organisms/features/kit";
 import { CancelStockDialog, ReturnDialog, SellerNote } from "@/components/organisms/features/marketplace/AfterSales";
 import { cleanCourier } from "@/lib/courier";
 import { askConfirm } from "@/components/molecules/Dialogs";
+import { ShipModal } from "@/components/organisms/features/marketplace/ShipModal";
+import { needsShipping } from "@/components/organisms/ShipActions";
 import { api, ApiError, rupiah, type Order } from "@/lib/api";
 
 type Detail = {
@@ -55,6 +57,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   const [ret, setRet] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
+  const [ship, setShip] = useState(false);
 
   const load = useCallback(() => {
     api<Detail>(`/marketplace/orders/${id}`).then((x) => {
@@ -75,6 +78,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   // Cancelled: no income at all (Shopee's earlier estimate no longer applies).
   const income = cancelled ? 0 : o.escrow_amount;
   const demo = !!o.marketplace_shop?.is_demo;
+  const canShip = needsShipping(o);
   const canCancel = !demo && ["UNPAID", "READY_TO_SHIP", "PROCESSED"].includes(o.external_status ?? "") && items.length > 0;
   const events = track?.events ?? [];
   const buyer = o.custom_fields?.buyer_username;
@@ -97,7 +101,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     <div className="space-y-4">
       <Back />
       {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-4 pb-20 sm:pb-0 xl:grid-cols-[minmax(0,1fr)_320px] [&>*]:min-w-0">
         <div className="space-y-4">
           <Card>
             <Title icon={ClipboardList}>{status}</Title>
@@ -113,7 +117,10 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                   )}
                 </>
               ) : (
+                <>
                 <p>{desc}{o.external_status === "CANCELLED" && cancelReason ? ` Alasan: ${cancelReason}.` : ""}{o.external_status === "CANCELLED" && o.external_note ? ` ${o.external_note}` : ""}</p>
+                {canShip && !demo && <button onClick={() => setShip(true)} className="hidden h-9 items-center gap-1.5 rounded-md bg-[#ee4d2d] px-5 text-sm font-semibold text-white hover:bg-[#d73f22] sm:inline-flex"><Truck size={15} />Atur Pengiriman</button>}
+                </>
               )}
               {rt && (
                 <div className={`rounded-lg p-4 ${retOpen ? "bg-rose-50" : "bg-slate-50"}`}>
@@ -175,7 +182,21 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
 
           <Card>
             <Title icon={Receipt}>Informasi Pembayaran</Title>
-            <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200">
+            <div className="mt-3 rounded-lg border border-slate-200">
+              <ul className="divide-y divide-slate-100 sm:hidden">
+                {items.map((i, k) => (
+                  <li key={k} className="flex gap-3 p-3">
+                    {i.image ? <img src={i.image} alt="" className="h-16 w-16 shrink-0 rounded border border-slate-100 object-cover" /> : <span className="h-16 w-16 shrink-0 rounded bg-slate-100" />}
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="line-clamp-2 text-slate-800">{i.name}</p>
+                      {i.variant && <p className="mt-0.5 flex justify-between gap-2 text-xs text-slate-500"><span className="truncate">{i.variant}</span><span className="shrink-0">x{i.qty}</span></p>}
+                      {!i.variant && <p className="mt-0.5 text-right text-xs text-slate-500">x{i.qty}</p>}
+                      <p className="mt-0.5 text-right text-slate-800">{rupiah(i.price * i.qty)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[560px] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr><th className="px-4 py-2.5 font-medium">No.</th><th className="px-2 py-2.5 font-medium">Produk</th><th className="px-2 py-2.5 text-right font-medium">Harga Satuan</th><th className="px-2 py-2.5 text-right font-medium">Jumlah</th><th className="px-4 py-2.5 text-right font-medium">Subtotal</th></tr></thead>
                 <tbody>
@@ -191,33 +212,34 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                   ))}
                 </tbody>
               </table>
+              </div>
               <dl className="space-y-2 border-t border-slate-200 px-4 py-4 text-sm">
                 {([["Subtotal Pesanan", o.subtotal], ...fees.map((f) => [f.label, f.amount] as [string, number])] as [string, number][]).map(([l, v]) => (
-                  <div key={l} className="grid grid-cols-[1fr_150px] gap-4"><dt className="text-right text-slate-600">{l}</dt><dd className={`text-right ${v < 0 ? "text-slate-700" : "text-slate-800"}`}>{v < 0 ? `-${rupiah(-v)}` : rupiah(v)}</dd></div>
+                  <div key={l} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_150px] gap-4"><dt className="text-left sm:text-right text-slate-600">{l}</dt><dd className={`text-right ${v < 0 ? "text-slate-700" : "text-slate-800"}`}>{v < 0 ? `-${rupiah(-v)}` : rupiah(v)}</dd></div>
                 ))}
-                {cancelled ? <p className="text-right text-xs text-slate-500">Pesanan dibatalkan, tidak ada penghasilan maupun biaya Shopee.</p>
-                  : !fees.length && <p className="text-right text-xs text-slate-400">Rincian biaya Shopee muncul setelah pesanan diproses.</p>}
-                <div className="grid grid-cols-[1fr_150px] items-center gap-4 border-t border-slate-100 pt-3"><dt className="text-right font-medium text-slate-700">Total Penghasilan{o.escrow_final || cancelled ? "" : " (estimasi)"}</dt>
-                  <dd className="text-right text-2xl font-semibold text-[#ee4d2d]">{income !== null ? rupiah(income) : "-"}</dd></div>
+                {cancelled ? <p className="text-xs text-slate-500 sm:text-right">Pesanan dibatalkan, tidak ada penghasilan maupun biaya Shopee.</p>
+                  : !fees.length && <p className="text-xs text-slate-400 sm:text-right">Rincian biaya Shopee muncul setelah pesanan diproses.</p>}
+                <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_150px] items-center gap-4 border-t border-slate-100 pt-3"><dt className="text-left sm:text-right font-medium text-slate-700">Total Penghasilan{o.escrow_final || cancelled ? "" : " (estimasi)"}</dt>
+                  <dd className="text-right text-xl font-semibold text-[#ee4d2d] sm:text-2xl">{income !== null ? rupiah(income) : "-"}</dd></div>
               </dl>
               {!cancelled && <div className="border-t border-dashed border-slate-200 bg-slate-50/60 px-4 py-4 text-sm">
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600"><Wallet size={13} className="text-[#ee4d2d]" />Laba bersih pesanan</p>
                 <dl className="space-y-2">
-                  <div className="grid grid-cols-[1fr_150px] gap-4"><dt className="text-right text-slate-600">Total Penghasilan dari Shopee</dt><dd className="text-right text-slate-800">{income !== null ? rupiah(income) : "-"}</dd></div>
+                  <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_150px] gap-4"><dt className="text-left sm:text-right text-slate-600">Total Penghasilan dari Shopee</dt><dd className="text-right text-slate-800">{income !== null ? rupiah(income) : "-"}</dd></div>
                   {d.cogs.lines.map((l, k) => (
-                    <div key={k} className="grid grid-cols-[1fr_150px] gap-4">
-                      <dt className="text-right text-slate-600">HPP{d.cogs.lines.length > 1 ? ` · ${l.name}` : ""}<span className="block text-[11px] text-slate-400">{l.hpp ? `${rupiah(l.hpp)} × ${l.qty}` : "HPP belum diisi"}{l.variant ? ` · ${l.variant}` : ""}</span></dt>
+                    <div key={k} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_150px] gap-4">
+                      <dt className="text-left sm:text-right text-slate-600">HPP{d.cogs.lines.length > 1 ? ` · ${l.name}` : ""}<span className="block text-[11px] text-slate-400">{l.hpp ? `${rupiah(l.hpp)} × ${l.qty}` : "HPP belum diisi"}{l.variant ? ` · ${l.variant}` : ""}</span></dt>
                       <dd className="text-right text-slate-700">{l.total !== null ? `-${rupiah(l.total)}` : <span className="text-xs text-amber-600">belum diisi</span>}</dd>
                     </div>
                   ))}
                   {d.ads?.lines.map((l) => (
-                    <div key={l.item_id} className="grid grid-cols-[1fr_150px] gap-4">
-                      <dt className="text-right text-slate-600">Biaya per konversi iklan{d.ads!.lines.length > 1 ? ` · ${l.name}` : ""}
+                    <div key={l.item_id} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_150px] gap-4">
+                      <dt className="text-left sm:text-right text-slate-600">Biaya per konversi iklan{d.ads!.lines.length > 1 ? ` · ${l.name}` : ""}
                         <span className="block text-[11px] text-slate-400"><Megaphone size={10} className="mr-1 inline text-[#ee4d2d]" />{l.campaign} · {rupiah(l.expense)} ÷ {l.conversions} konversi ({d.ads!.date.slice(8)}/{d.ads!.date.slice(5, 7)})</span></dt>
                       <dd className="text-right text-slate-700">{l.per_conversion === null ? <span className="text-xs text-amber-600">belum ada konversi</span> : `-${rupiah(l.per_conversion)}`}</dd>
                     </div>
                   ))}
-                  <div className="grid grid-cols-[1fr_150px] items-center gap-4 border-t border-slate-200 pt-2"><dt className="text-right font-semibold text-slate-800">Laba bersih</dt>
+                  <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_150px] items-center gap-4 border-t border-slate-200 pt-2"><dt className="text-left sm:text-right font-semibold text-slate-800">Laba bersih</dt>
                     <dd className={`text-right text-xl font-bold ${d.profit === null ? "text-slate-400" : d.profit < 0 ? "text-rose-600" : "text-emerald-600"}`}>{d.profit === null ? "-" : d.profit < 0 ? `-${rupiah(-d.profit)}` : rupiah(d.profit)}</dd></div>
                 </dl>
                 {d.cogs.missing > 0 && <p className="mt-2 text-right text-[11px] text-amber-700">{d.cogs.missing} produk belum punya HPP. Isi di Semua Produk → Input HPP Massal agar laba bersih bisa dihitung.</p>}
@@ -227,7 +249,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
           </Card>
 
           <Card className="flex items-center gap-3"><Wallet size={18} className="text-[#ee4d2d]" /><span className="flex-1 text-[15px] font-semibold text-slate-800">Penghasilan Akhir</span>
-            <span className="text-2xl font-semibold text-[#ee4d2d]">{income !== null ? rupiah(income) : "-"}</span></Card>
+            <span className="text-xl font-semibold text-[#ee4d2d] sm:text-2xl">{income !== null ? rupiah(income) : "-"}</span></Card>
           <Card className="flex items-center gap-3"><User size={18} className="text-[#ee4d2d]" /><span className="flex-1 text-[15px] font-semibold text-slate-800">Pembayaran Pembeli<span className="block text-xs font-normal text-slate-400">{o.payment_channel || ""}{o.paid_at ? ` · dibayar ${when(o.paid_at)}` : ""}</span></span>
             <span className="text-lg font-semibold text-slate-800">{rupiah(o.total)}</span></Card>
         </div>
@@ -258,6 +280,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
           </div>
         </div>
       </div>
+      {canShip && !demo && (
+        <div className="fixed inset-x-0 z-30 border-t border-slate-200 bg-white px-4 py-2.5 sm:hidden" style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom))" }}>
+          <button onClick={() => setShip(true)} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#ee4d2d] text-[15px] font-semibold text-white"><Truck size={17} />Atur Pengiriman</button>
+        </div>
+      )}
+      {ship && <ShipModal orderIds={[o.id]} bookingIds={[]} onClose={() => setShip(false)} onDone={(m) => { setShip(false); setNotice(m); load(); }} />}
       {cancel && <CancelStockDialog order={o} onClose={() => setCancel(false)} onDone={(_, m) => { setCancel(false); setNotice(m); load(); }} />}
       {ret && d.return && <ReturnDialog id={d.return.id} onClose={() => setRet(false)} onDone={(m) => { setRet(false); setNotice(m); load(); }} />}
     </div>
