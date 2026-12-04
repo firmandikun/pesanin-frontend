@@ -258,17 +258,49 @@ function Shops() {
       ) : (
         <Panel className="overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-4">
-            <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
+            <div className="relative w-full sm:min-w-[220px] sm:max-w-sm sm:flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input className="input h-10 pl-9" placeholder="Cari nama toko atau Shop ID" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
             </div>
-            <Select className="input h-10 w-52" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+            <Select className="input h-10 w-full sm:w-52" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
               <option value="">Semua status ({active.length})</option>
               <option value="active">Aktif ({active.filter((s) => s.status === "active").length})</option>
               <option value="expired">Perlu hubungkan ulang ({active.filter((s) => s.status !== "active").length})</option>
             </Select>
           </div>
-          <div className="overflow-x-auto">
+          {/* ===== Kartu toko (HP) ===== */}
+          <div className="divide-y divide-slate-100 sm:hidden">
+            {rows.map((s) => (
+              <div key={s.id} className="p-4">
+                <div className="flex items-center gap-3">
+                  <ShopMark s={s} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold text-navy">{s.shop_name}</p>
+                    <p className="truncate text-xs text-slate-500">{s.platform === "tiktok" ? "TikTok Shop · " : ""}Shop ID {s.shop_id} · {s.region}</p>
+                  </div>
+                  <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${s.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{s.status === "active" ? "Aktif" : "Hubungkan ulang"}</span>
+                </div>
+                {s.is_demo && <span className="mt-2 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">Data contoh</span>}
+                {s.last_error && <p className="mt-1.5 line-clamp-2 text-xs text-rose-600">{s.last_error}</p>}
+                <div className="mt-3 grid grid-cols-3 rounded-xl bg-slate-50 py-2.5 text-center">
+                  <Link href={`/marketplace/products?shop_id=${s.id}`}><b className="block text-base text-navy">{s.listings_count.toLocaleString("id-ID")}</b><span className="text-[11px] text-slate-500">Listing</span></Link>
+                  <Link href={`/marketplace/orders?shop_id=${s.id}`}><b className="block text-base text-navy">{(s.orders_today_count ?? 0).toLocaleString("id-ID")}</b><span className="text-[11px] text-slate-500">Pesanan hari ini</span></Link>
+                  <div><b className="block text-sm leading-6 text-navy">{ago(s.orders_synced_at)}</b><span className="text-[11px] text-slate-500">Sinkron</span></div>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  {s.status === "active"
+                    ? <button onClick={() => sync(s)} disabled={!!busy} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-navy text-sm font-semibold text-white disabled:opacity-50">{busy === `sync-${s.id}` ? <Loader2 size={15} className="animate-spin" /> : <RefreshCcw size={15} />}Sinkronkan</button>
+                    : <button onClick={s.platform === "tiktok" ? connectTiktok : connect} className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-white ${s.platform === "tiktok" ? "bg-black" : "bg-[#ee4d2d]"}`}><Link2 size={15} />Hubungkan ulang</button>}
+                  <Link href={`/marketplace/shops/${s.id}`} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-100 text-sm font-semibold text-navy"><Store size={15} />Dashboard</Link>
+                  <button onClick={() => disconnect(s)} disabled={!!busy} aria-label={s.is_demo ? "Hapus toko contoh" : "Putuskan toko"} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500">
+                    {s.is_demo ? <Trash2 size={16} /> : <Unplug size={16} />}
+                  </button>
+                </div>
+              </div>
+            ))}
+            {filtered.length === 0 && <p className="py-12 text-center text-sm text-slate-500">Tidak ada toko yang cocok.</p>}
+          </div>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 <tr>

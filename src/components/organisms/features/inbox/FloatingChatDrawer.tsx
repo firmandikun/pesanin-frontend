@@ -189,7 +189,7 @@ export function FloatingChatDrawer() {
     <div className="print:hidden">
       {/* Docked Chat Popup Window (sits cleanly to the left of the right-hand Chat Drawer) */}
       {open && active && (
-        <div className="fixed inset-x-0 bottom-0 top-14 z-40 flex w-full flex-col overflow-hidden bg-white sm:inset-x-auto sm:top-auto sm:right-[368px] sm:h-[540px] sm:max-h-[calc(100vh-4.5rem)] sm:w-[380px] sm:rounded-t-2xl sm:border sm:border-slate-200 sm:shadow-2xl">
+        <div className="fixed inset-x-0 bottom-0 top-14 z-50 flex w-full flex-col sm:z-40 overflow-hidden bg-white sm:inset-x-auto sm:top-auto sm:right-[368px] sm:h-[540px] sm:max-h-[calc(100vh-4.5rem)] sm:w-[380px] sm:rounded-t-2xl sm:border sm:border-slate-200 sm:shadow-2xl">
           <div className="flex items-center gap-2.5 border-b border-slate-100 bg-white px-3.5 py-2.5">
             <button type="button" onClick={() => setActive(null)} className="rounded p-1 text-slate-500 hover:bg-slate-100 sm:hidden" aria-label="Kembali"><ArrowLeft size={16} /></button>
             <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
@@ -261,7 +261,7 @@ export function FloatingChatDrawer() {
 
       {/* Full-height Right-side Conversation List Drawer (Shopee Seller Centre style) */}
       {open && (
-        <div className={`${active ? "hidden sm:flex" : "flex"} fixed bottom-0 right-0 top-14 z-40 w-full flex-col border-l border-slate-200 bg-white shadow-xl sm:right-12 sm:w-[320px]`}>
+        <div className={`${active ? "hidden sm:flex" : "flex"} fixed bottom-0 right-0 top-14 z-50 w-full flex-col sm:z-40 border-l border-slate-200 bg-white shadow-xl sm:right-12 sm:w-[320px]`}>
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2.5">
             <div className="flex items-center gap-2">
               <span className="text-base font-bold text-[#ee4d2d]">Chat</span>
@@ -335,7 +335,7 @@ export function FloatingChatDrawer() {
       </aside>
       {!open && (
         <button type="button" onClick={() => { setOpen(true); loadInbox(); }}
-          className="fixed bottom-5 right-5 z-40 flex h-12 items-center gap-2 rounded-full bg-[#ee4d2d] px-4 text-sm font-semibold text-white shadow-lg sm:hidden">
+          className="fixed bottom-5 right-5 z-40 hidden h-12 items-center gap-2 rounded-full bg-[#ee4d2d] px-4 text-sm font-semibold text-white shadow-lg">
           <MessageCircle size={20} />
           <span>Chat</span>
           {unread > 0 && <span className="rounded-full bg-white px-1.5 py-0.5 text-[11px] font-bold leading-none text-[#ee4d2d]">{unread > 99 ? "99+" : unread}</span>}

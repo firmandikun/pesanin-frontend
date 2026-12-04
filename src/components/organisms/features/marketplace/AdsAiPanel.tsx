@@ -95,9 +95,9 @@ export function AdsAiPanel({ shopId, range, onApplied }: { shopId?: string; rang
   const t = a?.totals;
   return (
     <Panel className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-violet-50 to-white px-5 py-4">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-100 text-violet-700"><Sparkles size={20} /></span>
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-violet-50 to-white px-4 py-4 sm:px-5">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700"><Sparkles size={20} /></span>
+        <div className="min-w-[200px] flex-1">
           <p className="font-bold text-navy">Analisa AI Iklan</p>
           <p className="text-xs text-slate-500">Keputusan per iklan, rencana pindah budget, dan perbaikan akun iklan. Data dibaca sesuai periode{shopId ? " & toko" : ""} yang dipilih: <b className="text-slate-700">{range.from} s/d {range.to}</b>.</p>
         </div>

@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { FloatingChatDrawer } from "@/components/organisms/features/inbox/FloatingChatDrawer";
 import { InstallPrompt } from "@/components/templates/InstallPrompt";
+import { MobileTabBar } from "@/components/templates/MobileTabBar";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { loadSiteConfig, SidebarMenuItem } from "@/lib/site";
@@ -207,7 +208,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             {collapsed && <span className="hidden lg:block"><LogoMark /></span>}
           </Link>
         </div>
-        <button onClick={toggleSidebar} className="ml-1 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-[#FE551B]" aria-label="Menu"><Menu size={20} /></button>
+        <button onClick={toggleSidebar} className="ml-1 hidden rounded-lg p-2 sm:block text-slate-500 hover:bg-slate-100 hover:text-[#FE551B]" aria-label="Menu"><Menu size={20} /></button>
         <div className="ml-auto flex items-center gap-4 text-sm">
           <span className={pathname?.startsWith("/chat") ? "" : "sm:hidden"}><NotificationBell /></span>
           {!member && <Link href="/settings/billing" className="hidden items-center gap-1.5 rounded-full bg-[#FFF1EB] py-1 pl-1 pr-3 text-xs font-semibold text-[#FE551B] ring-1 ring-orange-200/70 transition hover:bg-orange-100 md:flex">
@@ -296,7 +297,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       {mobile && <div className="fixed inset-0 top-14 z-[45] bg-slate-900/30 lg:hidden" onClick={() => setMobile(false)} />}
 
       <main className={`app-shell flex-1 pt-14 sm:pr-12 transition-[padding] duration-300 ease-out ${collapsed ? "lg:pl-[68px]" : "lg:pl-[230px]"}`}>
-        <div className={`mx-auto px-4 py-8 md:px-8 ${wide ? "max-w-none" : "max-w-[1180px]"}`}>
+        <div className={`mx-auto px-4 pb-24 pt-4 sm:py-8 md:px-8 ${wide ? "max-w-none" : "max-w-[1180px]"}`}>
           {sub?.status === "trial" && <SubBanner tone="brand" icon={<Gift size={18} />} cta={member ? null : ["Pilih paket", "/langganan"]}
             text={<><b>Masa trial paket Bisnis {sub.days_left === 0 ? "berakhir hari ini" : `tersisa ${sub.days_left} hari`}.</b> {member ? "Minta pemilik toko memilih paket sebelum trial berakhir." : "Pilih paket sebelum trial berakhir agar sinkron pesanan dan laporan tetap berjalan."}</>} />}
           {sub?.status === "grace" && <SubBanner tone="rose" icon={<AlertTriangle size={18} />} cta={member ? null : ["Perpanjang", "/langganan"]}
@@ -322,7 +323,8 @@ function Shell({ children }: { children: React.ReactNode }) {
       </main>
       <FloatingChatDrawer />
       <InstallPrompt />
-      <button className="print:hidden fixed bottom-5 left-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg" aria-label="Bantuan"><MessageSquareMore size={22} /></button>
+      <MobileTabBar />
+      <button className="print:hidden fixed bottom-5 left-5 z-30 hidden h-12 w-12 items-center sm:flex justify-center rounded-full bg-brand-600 text-white shadow-lg" aria-label="Bantuan"><MessageSquareMore size={22} /></button>
     </div>
   );
 }

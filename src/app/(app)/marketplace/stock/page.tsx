@@ -83,7 +83,7 @@ export default function StockMasterPage() {
       {notice && <p className="flex items-start justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"><span className="flex items-center gap-2"><Check size={16} />{notice}</span><button onClick={() => setNotice("")} aria-label="Tutup"><X size={15} /></button></p>}
 
       {s && (
-        <div className="surface flex flex-wrap items-center gap-x-8 gap-y-3 p-5">
+        <div className="surface flex flex-wrap items-center gap-x-8 gap-y-3 p-4 sm:p-5">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><Wallet size={22} /></span>
           <div>
             <p className="text-xs font-medium text-slate-500">Modal tertahan di gudang (belum muter)</p>
@@ -101,10 +101,10 @@ export default function StockMasterPage() {
         </div>
       )}
       {s && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1 lg:[&>*:last-child]:col-span-1">
           {([["Stok master", s.masters, "text-navy"], ["Listing terhubung", s.linked, "text-emerald-600"], ["Belum terhubung (ada SKU)", s.unlinked_with_sku, "text-amber-600"],
             ["Listing tanpa SKU", s.without_sku, "text-slate-500"], ["Gagal dikirim ke Shopee", s.errors, s.errors ? "text-rose-600" : "text-navy"]] as const).map(([l, v, c]) => (
-            <div key={l} className="surface p-4"><p className="text-xs font-medium text-slate-500">{l}</p><p className={`mt-1 text-xl font-bold ${c}`}>{v.toLocaleString("id-ID")}</p></div>
+            <div key={l} className="surface p-3 sm:p-4"><p className="text-xs font-medium leading-snug text-slate-500">{l}</p><p className={`mt-1 text-xl font-bold ${c}`}>{v.toLocaleString("id-ID")}</p></div>
           ))}
         </div>
       )}
@@ -119,11 +119,51 @@ export default function StockMasterPage() {
       <Panel>
         <div className="flex flex-wrap items-center gap-2 p-4">
           <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Cari SKU atau nama" />
-          <Select className="input w-52" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}>
+          <Select className="input w-full sm:w-52" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}>
             <option value="">Semua stok master</option><option value="restock">Perlu restock</option><option value="dead">Stok mati (tidak laku 30 hari)</option><option value="empty">Stok habis</option><option value="error">Gagal dikirim ke Shopee</option>
           </Select>
         </div>
-        <div className="overflow-x-auto">
+        {/* ===== Kartu stok master (HP) ===== */}
+        <div className="divide-y divide-slate-100 border-t border-slate-100 sm:hidden">
+          {!d && <p className="flex justify-center py-12 text-slate-400"><Loader2 size={18} className="animate-spin" /></p>}
+          {masters.map((m) => (
+            <div key={m.id} className="space-y-3 p-4">
+              <div className="flex items-center gap-3">
+                {m.image ? <img src={m.image} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400"><Package size={22} /></span>}
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-[15px] font-medium leading-snug text-navy">{m.name || m.sku}</p>
+                  <p className="font-mono text-xs text-slate-500">{m.sku}</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
+                <div><p className="mb-1 text-[11px] text-slate-500">Stok master</p><StockEdit m={m} onSaved={replace} /></div>
+                <div><p className="mb-1 text-[11px] text-slate-500">Prediksi</p>{m.forecast ? <ForecastCell f={m.forecast} /> : <span className="text-xs text-slate-400">-</span>}</div>
+                <div><p className="text-[11px] text-slate-500">HPP</p><p className="text-sm font-semibold text-slate-800">{m.hpp && m.hpp > 0 ? rupiah(m.hpp) : <span className="text-xs font-normal text-slate-400">Belum diisi</span>}</p></div>
+                <div><p className="text-[11px] text-slate-500">Terakhir dikirim</p><p className="text-xs text-slate-600">{m.push_pending ? <span className="font-semibold text-amber-600">Menunggu dikirim…</span> : when(m.pushed_at)}</p></div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {m.listings.map((l) => (
+                  <span key={l.id} className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs ${l.stock_push_error ? "border-rose-200 bg-rose-50 text-rose-700" : l.stock !== Math.max(0, m.stock) ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 text-slate-600"}`}>
+                    <ShopeeMark size={12} /><span className="max-w-[150px] truncate">{l.shop?.shop_name ?? "Toko"}{l.model_name ? ` · ${l.model_name}` : ""}</span><b>{l.stock}</b>
+                  </span>
+                ))}
+                {!m.listings.length && <span className="text-xs text-slate-400">Belum ada listing</span>}
+              </div>
+              {m.listings.some((l) => l.stock_push_error) && <p className="text-xs text-rose-600">Sebagian toko menolak stok ini. Coba Dorong ulang.</p>}
+              <div className="grid grid-cols-4 gap-2">
+                <button onClick={() => setHistory(m)} className="flex h-10 flex-col items-center justify-center rounded-lg border border-slate-200 text-[11px] text-slate-600"><History size={15} />Riwayat</button>
+                <button onClick={() => setLinking(m)} className="flex h-10 flex-col items-center justify-center rounded-lg border border-slate-200 text-[11px] text-slate-600"><Link2 size={15} />Hubungkan</button>
+                <button disabled={busy === `push${m.id}`} onClick={() => run(`push${m.id}`, async () => replace(await api<Master>(`/marketplace/stock-masters/${m.id}/push`, { method: "POST" })))} className="flex h-10 flex-col items-center justify-center rounded-lg border border-slate-200 text-[11px] text-slate-600 disabled:opacity-50">{busy === `push${m.id}` ? <Loader2 size={15} className="animate-spin" /> : <RefreshCcw size={15} />}Dorong</button>
+                <button onClick={() => run(`del${m.id}`, async () => {
+                  if (!(await askConfirm(`Hapus stok master ${m.sku}? Stok di tiap toko tetap seperti sekarang, tapi tidak disinkronkan lagi.`, { title: "Hapus stok master", confirmLabel: "Hapus", danger: true }))) return;
+                  await api(`/marketplace/stock-masters/${m.id}`, { method: "DELETE" }); load();
+                })} className="flex h-10 flex-col items-center justify-center rounded-lg border border-rose-200 text-[11px] text-rose-600"><Trash2 size={15} />Hapus</button>
+              </div>
+            </div>
+          ))}
+          {d && !masters.length && <p className="px-4 py-12 text-center text-sm text-slate-500">{search || filter ? "Tidak ada stok master yang cocok." : "Belum ada stok master."}</p>}
+        </div>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[920px] text-sm">
             <thead className="bg-slate-50/60 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>{["Produk / SKU", "Stok master", "Prediksi", "HPP / Modal", "Listing di toko", "Terakhir dikirim", ""].map((h) => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr>
@@ -340,18 +380,18 @@ function RestockCards({ f, filter, onFilter, onSaved }: { f: ForecastStats; filt
   };
   const need = f.habis + f.kritis + f.segera;
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1fr_1.2fr]">
-      <button onClick={() => onFilter(filter === "restock" ? "" : "restock")} className={`surface p-4 text-left hover:ring-2 hover:ring-rose-100 ${filter === "restock" ? "ring-2 ring-rose-200" : ""}`}>
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-[1fr_1fr_1.2fr]">
+      <button onClick={() => onFilter(filter === "restock" ? "" : "restock")} className={`surface p-3 text-left hover:ring-2 hover:ring-rose-100 sm:p-4 ${filter === "restock" ? "ring-2 ring-rose-200" : ""}`}>
         <p className="text-xs font-medium text-slate-500">Perlu restock</p>
         <p className={`mt-1 text-xl font-bold ${need ? "text-rose-600" : "text-navy"}`}>{need} SKU</p>
         <p className="text-[11px] text-slate-400">{f.habis} habis · {f.kritis} kritis · {f.segera} segera</p>
       </button>
-      <button onClick={() => onFilter(filter === "dead" ? "" : "dead")} className={`surface p-4 text-left hover:ring-2 hover:ring-slate-200 ${filter === "dead" ? "ring-2 ring-slate-300" : ""}`}>
+      <button onClick={() => onFilter(filter === "dead" ? "" : "dead")} className={`surface p-3 text-left hover:ring-2 hover:ring-slate-200 sm:p-4 ${filter === "dead" ? "ring-2 ring-slate-300" : ""}`}>
         <p className="text-xs font-medium text-slate-500">Stok mati (tidak laku 30 hari)</p>
         <p className="mt-1 text-xl font-bold text-navy">{f.mati} SKU{f.dead_value > 0 ? ` · ${rupiah(f.dead_value)}` : ""}</p>
         <p className="text-[11px] text-slate-400">{f.dead_units.toLocaleString("id-ID")} pcs modal mengendap: pertimbangkan promo/bundling</p>
       </button>
-      <div className="surface space-y-2 p-4 text-xs text-slate-600">
+      <div className="surface col-span-2 space-y-2 p-4 text-xs text-slate-600 lg:col-span-1">
         <p className="font-medium text-slate-500">Hitungan saran restock</p>
         <label className="flex items-center justify-between gap-2">Lama barang datang dari supplier
           <Select className="input h-8 w-28" value={String(lead)} onChange={(e) => save(Number(e.target.value), cover)}>{[1, 2, 3, 5, 7, 10, 14, 21, 30].map((v) => <option key={v} value={v}>{v} hari</option>)}</Select>

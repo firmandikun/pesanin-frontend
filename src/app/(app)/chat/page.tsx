@@ -287,6 +287,11 @@ function Chat() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between sm:hidden">
+        <h1 className="text-2xl font-bold text-slate-900">Chat <span className="text-sm font-normal text-slate-500">dengan Pembeli</span></h1>
+        {!preview && <button onClick={() => load(true)} className="rounded-full p-2 text-slate-500 active:bg-slate-100" aria-label="Muat ulang"><RefreshCcw size={18} /></button>}
+      </div>
+      <div className="hidden sm:block">
       <PageHead title="Chat" tutorial={false} crumbs={[["Chat"]]}>
         {!preview && meta?.configured && !meta.connected && (
           <button onClick={connectMeta} className="flex h-10 items-center gap-2 rounded-lg bg-[#1877f2] px-4 text-sm font-semibold text-white"><span className="text-base font-black">f</span>Hubungkan Facebook & Instagram</button>
@@ -294,15 +299,16 @@ function Chat() {
         {!preview && meta?.connected && <button onClick={disconnectMeta} title="Putuskan Facebook & Instagram" className="flex h-10 items-center gap-2 rounded-lg bg-white px-3 text-sm font-semibold text-slate-500 hover:text-rose-600"><Unplug size={16} />Facebook</button>}
         {!preview && <button onClick={() => load(true)} className="flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-navy"><RefreshCcw size={16} />Muat ulang</button>}
       </PageHead>
+      </div>
 
       {/* Source filter: every channel, coming-soon ones shown disabled. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => pickChannel("")} className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${channel === "" ? "bg-navy text-white" : "bg-white text-slate-600 hover:bg-slate-100"}`}>
+      <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+        <button onClick={() => pickChannel("")} className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold sm:rounded-lg sm:px-3 ${channel === "" ? "bg-navy text-white" : "bg-white text-slate-600 hover:bg-slate-100"}`}>
           Semua <span className={`rounded-full px-1.5 text-xs ${channel === "" ? "bg-white/20" : "bg-slate-100 text-slate-500"}`}>{all.length}</span>
         </button>
         {(channels.length ? channels : allowed.map((id) => ({ id, label: ch(id).label, available: false, sources: [] }))).map((c) => (
           <button key={c.id} onClick={() => (c.available ? pickChannel(c.id) : canConnect(c.id) && connectChannel(c.id))} disabled={!c.available && !canConnect(c.id)} title={c.available ? undefined : canConnect(c.id) ? (c.id === "whatsapp" ? "Hubungkan WhatsApp Business" : "Hubungkan Facebook & Instagram") : "Segera hadir"}
-            className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${channel === c.id ? "bg-navy text-white" : c.available ? "bg-white text-slate-600 hover:bg-slate-100" : "cursor-not-allowed bg-white/60 text-slate-400"}`}>
+            className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold sm:rounded-lg sm:px-3 ${channel === c.id ? "bg-navy text-white" : c.available ? "bg-white text-slate-600 hover:bg-slate-100" : "cursor-not-allowed bg-white/60 text-slate-400"}`}>
             <SourceMark channel={c.id} size={16} />{c.label}
             {c.available ? <span className={`rounded-full px-1.5 text-xs ${channel === c.id ? "bg-white/20" : "bg-slate-100 text-slate-500"}`}>{countBy(c.id)}</span> : <span className="text-[10px] font-medium">{canConnect(c.id) ? "hubungkan" : "segera"}</span>}
           </button>
@@ -313,7 +319,7 @@ function Chat() {
             {sources.map((s) => <option key={String(s.id)} value={String(s.id)}>{s.name}</option>)}
           </Select>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 sm:ml-auto sm:flex-wrap">
           <Select className="input h-9 w-36 text-xs font-medium" value={view} onChange={(e) => setView(e.target.value as View)} aria-label="Tampilan">
             {((me ? ["mine", "open", "unread", "unassigned", "done", "all"] : ["open", "unread", "unassigned", "done", "all"]) as View[]).map((v) => <option key={v} value={v}>{VIEW_LABEL[v]} ({viewCount(v)})</option>)}
             {team.length > 0 && <optgroup label="Ditugaskan ke">{team.map((t) => <option key={t.id} value={`cs:${t.id}`}>{t.name} ({viewCount(`cs:${t.id}`)})</option>)}</optgroup>}
@@ -342,7 +348,7 @@ function Chat() {
           <span>Chat Shopee belum aktif. API chat Shopee perlu izin khusus dari Shopee untuk app live.{list.reason && <span className="mt-0.5 block text-xs text-amber-700">{list.reason}</span>}</span></p>
       ) : null}
 
-      <div className={`relative grid h-[calc(100vh-230px)] min-h-[520px] overflow-hidden rounded-2xl border border-slate-200/80 bg-white md:grid-cols-[300px_minmax(0,1fr)] ${active && showProfile && !preview ? "2xl:grid-cols-[320px_minmax(0,1fr)_300px]" : ""}`}>
+      <div className={`relative -mx-4 grid min-h-[60vh] overflow-hidden bg-white sm:mx-0 sm:h-[calc(100vh-230px)] sm:min-h-[520px] sm:rounded-2xl sm:border sm:border-slate-200/80 md:grid-cols-[300px_minmax(0,1fr)] ${active && showProfile && !preview ? "2xl:grid-cols-[320px_minmax(0,1fr)_300px]" : ""}`}>
         <div className={`flex min-h-0 flex-col border-slate-100 md:border-r ${active ? "hidden md:flex" : "flex"}`}>
           <div className="border-b border-slate-100 p-3">
             <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -352,14 +358,14 @@ function Chat() {
             {!list && !preview ? <p className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400"><Loader2 size={15} className="animate-spin" />Memuat…</p>
               : convs.length === 0 ? <p className="px-6 py-12 text-center text-sm text-slate-400">{view === "mine" && !q && !labelFilter && !channel ? "Belum ada chat yang ditugaskan ke kamu. Lihat tampilan Belum ditugaskan untuk mengambil chat." : q || view !== "open" || labelFilter || channel ? "Tidak ada chat yang cocok dengan filter." : "Belum ada chat aktif dari pembeli."}</p>
               : convs.map((c) => (
-                <button key={`${c.channel}-${c.source_id}-${c.id}`} onClick={() => open(c)} className={`flex w-full gap-3 border-b border-slate-50 px-3 py-3 text-left hover:bg-slate-50 ${sameConv(active, c) ? "bg-orange-50/60" : ""}`}>
+                <button key={`${c.channel}-${c.source_id}-${c.id}`} onClick={() => open(c)} className={`flex w-full gap-3 border-b border-slate-100 px-4 py-3.5 text-left hover:bg-slate-50 md:border-slate-50 md:px-3 md:py-3 ${sameConv(active, c) ? "bg-orange-50/60" : ""}`}>
                   <span className="relative shrink-0">
-                    {c.avatar ? <img src={c.avatar} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600">{initial(c.name)}</span>}
+                    {c.avatar ? <img src={c.avatar} alt="" className="h-12 w-12 rounded-full object-cover md:h-10 md:w-10" /> : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-600 md:h-10 md:w-10 md:text-sm">{initial(c.name)}</span>}
                     <span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-white p-px"><SourceMark channel={c.channel} size={16} /></span>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5"><b className="truncate text-sm text-navy">{c.name}</b>{c.pinned && <Pin size={12} className="shrink-0 text-slate-400" />}<span className="ml-auto shrink-0 text-[11px] text-slate-400">{when(c.at)}</span></div>
-                    <div className="mt-0.5 flex items-center gap-2"><p className={`truncate text-xs ${c.unread ? "font-semibold text-slate-700" : "text-slate-500"}`}>{c.last_from_me && "Anda: "}{c.last_text}</p>
+                    <div className="flex items-center gap-1.5"><b className="truncate text-[15px] font-semibold text-navy md:text-sm md:font-bold">{c.name}</b>{c.pinned && <Pin size={12} className="shrink-0 text-slate-400" />}<span className="ml-auto shrink-0 text-[11px] text-slate-400">{when(c.at)}</span></div>
+                    <div className="mt-0.5 flex items-center gap-2"><p className={`truncate text-sm md:text-xs ${c.unread ? "font-semibold text-slate-700" : "text-slate-500"}`}>{c.last_from_me && "Anda: "}{c.last_text}</p>
                       {c.unread > 0 && <span className="ml-auto shrink-0 rounded-full bg-[#ee4d2d] px-1.5 text-[11px] font-bold text-white">{c.unread}</span>}</div>
                     <p className="mt-1 flex items-center gap-1.5 text-[11px]"><span className={`rounded px-1.5 py-px font-semibold ${ch(c.channel).tone}`}>{ch(c.channel).label}</span><span className="truncate text-slate-400">{c.source_name}</span>
                       {c.status === "done" && <CheckCheck size={13} className="shrink-0 text-emerald-600" aria-label="Selesai" />}
@@ -371,7 +377,7 @@ function Chat() {
           </div>
         </div>
 
-        <div className={`min-h-0 flex-col ${active ? "flex" : "hidden md:flex"}`}>
+        <div className={`min-h-0 flex-col ${active ? "fixed inset-x-0 bottom-0 top-14 z-50 flex bg-white pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:pb-0" : "hidden md:flex"}`}>
           {!active ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-slate-400">
               <MessageCircle size={32} className="text-slate-300" />

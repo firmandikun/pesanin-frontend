@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/atoms/Select";
 import { Info, Loader2, Printer, RefreshCcw } from "lucide-react";
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -342,59 +343,49 @@ export default function ShopStatement({ params }: { params: Promise<{ id: string
           </aside>
 
           {/* Main Printable Statement Sheet */}
-          <Panel className="w-full flex-1 p-6 sm:p-10 print:p-0 print:border-none print:shadow-none">
-            {/* Basis Selector Inside Sheet (Reference Style) */}
-            <div className="mb-8 grid gap-3 sm:grid-cols-3 print:hidden">
-              {[
-                {
-                  key: "settled",
-                  label: "Hanya Pesanan Sudah Cair",
-                  desc: "Hanya pesanan yang dananya sudah dilepas/cair oleh Shopee ke saldo penjual.",
-                },
-                {
-                  key: "settled_cogs_completed",
-                  label: "Pesanan Cair & Belum Cair (HPP Selesai)",
-                  badge: "DIREKOMENDASIKAN",
-                  desc: "HPP hanya dihitung dari pesanan yang berstatus Selesai.",
-                },
-                {
-                  key: "all_active",
-                  label: "Semua Pesanan Aktif (HPP Penuh)",
-                  desc: "Menghitung omzet & HPP seluruh pesanan aktif (termasuk sedang dikirim).",
-                },
-              ].map((item) => {
-                const active = basis === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setBasis(item.key as typeof basis)}
-                    className={`flex flex-col justify-start text-left rounded-xl border p-3.5 transition ${
-                      active
-                        ? "border-blue-600 bg-blue-50/40 ring-1 ring-blue-600"
-                        : "border-slate-200 bg-white hover:border-slate-300"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5 mb-1.5 min-h-[20px]">
-                      {item.badge && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-amber-800 uppercase">
-                          {item.badge}
-                        </span>
-                      )}
-                      {active && (
-                        <span className="rounded bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                          Dipilih
-                        </span>
-                      )}
-                    </div>
-                    <b className={`text-xs leading-snug ${active ? "text-blue-950" : "text-slate-800"}`}>
-                      {item.label}
-                    </b>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{item.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
+          <Panel className="w-full flex-1 p-4 sm:p-10 print:p-0 print:border-none print:shadow-none">
+            {/* Basis Selector: HP = dropdown ringkas, desktop = kartu pilihan */}
+            {(() => {
+              const BASES: { key: typeof basis; label: string; badge?: string; desc: string }[] = [
+                { key: "settled" as typeof basis, label: "Hanya Pesanan Sudah Cair", desc: "Hanya pesanan yang dananya sudah dilepas/cair oleh Shopee ke saldo penjual." },
+                { key: "settled_cogs_completed" as typeof basis, label: "Pesanan Cair & Belum Cair (HPP Selesai)", badge: "DIREKOMENDASIKAN", desc: "HPP hanya dihitung dari pesanan yang berstatus Selesai." },
+                { key: "all_active" as typeof basis, label: "Semua Pesanan Aktif (HPP Penuh)", desc: "Menghitung omzet & HPP seluruh pesanan aktif (termasuk sedang dikirim)." },
+              ];
+              const cur = BASES.find((b) => b.key === basis) ?? BASES[1];
+              return (
+                <>
+                  <div className="mb-6 sm:hidden print:hidden">
+                    <label className="mb-1 block text-xs font-semibold text-slate-500">Dasar perhitungan</label>
+                    <Select className="input h-11 w-full text-sm" value={basis} onChange={(e) => setBasis(e.target.value as typeof basis)}>
+                      {BASES.map((b) => <option key={b.key} value={b.key}>{b.label}{b.badge ? " (disarankan)" : ""}</option>)}
+                    </Select>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">{cur.desc}</p>
+                  </div>
+                  <div className="mb-8 hidden gap-3 sm:grid sm:grid-cols-3 print:hidden">
+                    {BASES.map((item) => {
+                      const active = basis === item.key;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setBasis(item.key)}
+                          className={`flex flex-col justify-start text-left rounded-xl border p-3.5 transition ${
+                            active ? "border-blue-600 bg-blue-50/40 ring-1 ring-blue-600" : "border-slate-200 bg-white hover:border-slate-300"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1.5 min-h-[20px]">
+                            {item.badge && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-amber-800 uppercase">{item.badge}</span>}
+                            {active && <span className="rounded bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold text-white">Dipilih</span>}
+                          </div>
+                          <b className={`text-xs leading-snug ${active ? "text-blue-950" : "text-slate-800"}`}>{item.label}</b>
+                          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{item.desc}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
 
             {/* Statement Header */}
             <div className="text-center pb-5 border-b-2 border-slate-900">

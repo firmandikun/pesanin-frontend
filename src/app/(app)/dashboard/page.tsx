@@ -2,6 +2,7 @@
 import {
   AlertTriangle, ArrowDownRight, ArrowUpRight, Banknote, Bell, CheckCircle2, ChevronRight, Clock, Megaphone, MessageCircle,
   Package, Printer, Send, ShoppingBag, ShoppingCart, SquareTerminal, Truck, UserPlus, Wallet,
+  BarChart3, Boxes, ScanLine, Store, Tag, Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -74,9 +75,71 @@ export default function Dashboard() {
     { n: d.actions.abandoned_today, label: "Checkout ditinggalkan hari ini", href: "/orders?view=abandoned", icon: ShoppingCart, tone: "bg-rose-50 text-rose-600" },
   ].filter((a) => both || (mp ? a.href.startsWith("/marketplace") : !a.href.startsWith("/marketplace"))) : [];
 
+  // Pintasan grid ikon (HP), menyesuaikan jalur paket toko.
+  const shortcuts: { label: string; href: string; icon: LucideIcon; tone: string }[] = [
+    ...(mp || both ? [
+      { label: "Produk Shopee", href: "/marketplace/products", icon: Package, tone: "bg-orange-500" },
+      { label: "Pesanan Shopee", href: "/marketplace/orders", icon: Truck, tone: "bg-[#ee4d2d]" },
+      { label: "Scan Out", href: "/marketplace/scan-out", icon: ScanLine, tone: "bg-sky-500" },
+      { label: "Promosi", href: "/marketplace/promotions", icon: Tag, tone: "bg-pink-500" },
+      { label: "Iklan", href: "/marketplace/ads", icon: Megaphone, tone: "bg-amber-500" },
+      { label: "Stok", href: "/marketplace/stock", icon: Boxes, tone: "bg-violet-500" },
+      { label: "Toko", href: "/marketplace/shops", icon: Store, tone: "bg-emerald-500" },
+    ] : []),
+    ...(!mp || both ? [
+      { label: "Pesanan Web", href: "/orders", icon: ShoppingBag, tone: "bg-[#FE551B]" },
+      { label: "Produk", href: "/products", icon: Package, tone: "bg-orange-500" },
+      { label: "Pelanggan", href: "/customers", icon: Users, tone: "bg-emerald-500" },
+      { label: "Broadcast", href: "/broadcast", icon: Send, tone: "bg-sky-500" },
+    ] : []),
+    { label: "Laba Bersih", href: "/reports/profit", icon: BarChart3, tone: "bg-indigo-500" },
+    { label: "Saldo", href: mp ? "/marketplace/balance" : "/settings/balance", icon: Wallet, tone: "bg-teal-500" },
+  ];
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* ===== Beranda versi HP ===== */}
+      <div className="-mx-4 -mt-4 space-y-3 sm:hidden">
+        <section className="bg-gradient-to-br from-[#FE551B] to-[#ff8a4c] px-4 pb-14 pt-4 text-white">
+          <p className="text-xs text-white/80">Selamat datang</p>
+          <p className="truncate text-xl font-bold">{user?.store_name}</p>
+        </section>
+        <section className="mx-4 -mt-12 grid grid-cols-4 rounded-2xl bg-white py-3.5 shadow-sm">
+          {(d ? actions.slice(0, 4) : Array.from({ length: 4 })).map((a: any, i) => a ? (
+            <Link key={a.label} href={a.href} className="flex flex-col items-center px-1 text-center">
+              <b className={`text-2xl leading-tight ${a.n > 0 ? "text-[#ee4d2d]" : "text-slate-800"}`}>{a.n}</b>
+              <span className="mt-0.5 text-[11px] leading-tight text-slate-500">{a.label.replace("Pesanan Shopee ", "").replace("Resi Shopee ", "Resi ")}</span>
+            </Link>
+          ) : <div key={i} className="mx-2 h-12 animate-pulse rounded-lg bg-slate-100" />)}
+        </section>
+        <section className="mx-4 grid grid-cols-4 gap-y-4 rounded-2xl bg-white px-2 py-4">
+          {shortcuts.map((x) => (
+            <Link key={x.href} href={x.href} className="flex flex-col items-center gap-1.5 text-center">
+              <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm ${x.tone}`}><x.icon size={22} /></span>
+              <span className="text-[11px] leading-tight text-slate-700">{x.label}</span>
+            </Link>
+          ))}
+        </section>
+        <section className="mx-4 grid grid-cols-2 gap-3">
+          <Link href="/reports/sales" className="rounded-2xl bg-white p-3.5">
+            <p className="text-xs text-slate-500">Omset hari ini</p>
+            <p className="mt-0.5 text-lg font-bold text-slate-800">{s ? rupiah(s.revenue) : "…"}</p>
+            <p className="text-[11px] text-slate-400">{s ? `${s.orders} pesanan` : ""}</p>
+          </Link>
+          <Link href="/reports/profit" className="rounded-2xl bg-white p-3.5">
+            <p className="text-xs text-slate-500">Laba bersih</p>
+            <p className="mt-0.5 text-lg font-bold text-[#e05510]">{s ? rupiah(s.net_profit) : "…"}</p>
+            <p className="text-[11px] text-slate-400">{s ? `Margin ${String(s.margin).replace(".", ",")}%` : ""}</p>
+          </Link>
+        </section>
+        {d && d.missing_cost_orders > 0 && (
+          <Link href="/marketplace/products?cost=empty&bulk=1" className="mx-4 flex items-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <AlertTriangle size={16} className="shrink-0" /><span className="flex-1">{d.missing_cost_orders} pesanan berisi produk tanpa HPP</span><b className="whitespace-nowrap">Isi HPP</b>
+          </Link>
+        )}
+      </div>
+
+      <div className="hidden flex-wrap items-end justify-between gap-3 sm:flex">
         <div>
           <h1 className="text-[30px] font-bold text-slate-800">Dashboard</h1>
           <p className="text-sm text-slate-500">Ringkasan semua channel hari ini: Checkout Web, input manual, dan Shopee.</p>
@@ -91,7 +154,7 @@ export default function Dashboard() {
       </div>
 
       {/* Perlu tindakan */}
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section className="hidden gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-5">
         {(d ? actions : Array.from({ length: 5 })).map((a: any, i) => a ? (
           <Link key={a.label} href={a.href} className={`group flex items-center gap-3 rounded-xl bg-white p-3.5 transition hover:bg-slate-50 ${a.n === 0 ? "opacity-60" : ""}`}>
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.tone}`}><a.icon size={19} /></span>

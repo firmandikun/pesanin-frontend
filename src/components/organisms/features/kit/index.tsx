@@ -12,8 +12,14 @@ export const BRAND = "var(--color-brand-600)";
 export function PageHead({ title, children, tutorial = true, crumbs }: { title: string; children?: React.ReactNode; tutorial?: boolean; crumbs?: [string, string?][] }) {
   return (
     <div className="space-y-3">
+      {/* HP: bar judul ringkas seperti aplikasi (tanpa breadcrumb), aksi turun ke baris berikutnya bila tidak muat (tidak terpotong di tepi layar). */}
+      <div className="flex items-center gap-2 sm:hidden">
+        <button type="button" onClick={() => (window.history.length > 1 ? window.history.back() : (window.location.href = "/dashboard"))} className="-ml-1 rounded-full p-1.5 text-[#ee4d2d] active:bg-orange-50" aria-label="Kembali"><ChevronLeft size={24} /></button>
+        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-slate-900">{title}</h1>
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2 sm:hidden [&>*]:flex-auto [&>*]:justify-center">{children}</div>}
       {crumbs && (
-        <div className="inline-flex items-center gap-2 rounded-lg bg-slate-200/60 px-3 py-1.5 text-sm">
+        <div className="hidden items-center gap-2 rounded-lg bg-slate-200/60 px-3 py-1.5 text-sm sm:inline-flex">
           {crumbs.map(([label, href], i) => (
             <span key={label} className="flex items-center gap-2">
               {i > 0 && <ChevronRight size={14} className="text-slate-400" />}
@@ -22,7 +28,7 @@ export function PageHead({ title, children, tutorial = true, crumbs }: { title: 
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="hidden flex-wrap items-center justify-between gap-3 sm:flex">
         <h1 className="text-[34px] font-bold text-slate-800">{title}</h1>
         <div className="flex flex-wrap items-center gap-2">
           {children}
@@ -61,7 +67,7 @@ export function OutlineBtn({ children, onClick, type = "button" }: { children: R
 
 export function SearchBox({ value, onChange, placeholder = "Cari" }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
-    <div className="relative w-full max-w-[280px]">
+    <div className="relative w-full sm:max-w-[280px]">
       <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
       <input className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-brand-600" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>

@@ -332,7 +332,7 @@ function Products() {
           <button onClick={() => setSkuKeys([])} disabled={!shops.length} className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
             <Hash size={14} />Buat SKU
           </button>
-          <Link href="/marketplace/publish" className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#ee4d2d] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#d73f22]">
+          <Link href="/marketplace/publish" className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#ee4d2d] sm:flex px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#d73f22]">
             <Plus size={15} />Tambah Produk Baru
           </Link>
         </div>
@@ -436,7 +436,7 @@ function Products() {
         </div>
 
         {/* Search & Filter Controls */}
-        <div className="space-y-3 p-4">
+        <div className="space-y-3 p-3 sm:p-4">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[180px] flex-1">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -457,31 +457,31 @@ function Products() {
                 </button>
               )}
             </div>
-            <Select className="input h-9 w-40 text-xs" value={filters.shop_id} onChange={(e) => set("shop_id", e.target.value)}>
+            <Select className="input hidden h-9 w-40 text-xs sm:block" value={filters.shop_id} onChange={(e) => set("shop_id", e.target.value)}>
               <option value="">Semua Toko Shopee</option>
               {shops.map((x) => <option key={x.id} value={x.id}>{x.shop_name}</option>)}
             </Select>
-            <Select className="input h-9 w-36 text-xs" value={filters.cost} onChange={(e) => set("cost", e.target.value)}>
+            <Select className="input hidden h-9 w-36 text-xs sm:block" value={filters.cost} onChange={(e) => set("cost", e.target.value)}>
               <option value="">Status HPP: Semua</option>
               <option value="filled">HPP Sudah Diisi</option>
               <option value="empty">HPP Belum Diisi</option>
             </Select>
-            <Select className="input h-9 w-32 text-xs" value={filters.stock} onChange={(e) => set("stock", e.target.value)}>
+            <Select className="input hidden h-9 w-32 text-xs sm:block" value={filters.stock} onChange={(e) => set("stock", e.target.value)}>
               <option value="">Stok: Semua</option>
               <option value="in">Stok Tersedia</option>
               <option value="low">Stok Menipis (≤ 10)</option>
               <option value="out">Stok Habis (0)</option>
             </Select>
-            <button onClick={applySearch} className="h-9 shrink-0 rounded-lg border border-[#ee4d2d] bg-white px-4 text-xs font-semibold text-[#ee4d2d] hover:bg-orange-50">
+            <button onClick={applySearch} className="hidden h-9 shrink-0 rounded-lg sm:block border border-[#ee4d2d] bg-white px-4 text-xs font-semibold text-[#ee4d2d] hover:bg-orange-50">
               Terapkan
             </button>
-            <button onClick={resetFilters} className="h-9 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50">
+            <button onClick={resetFilters} className="hidden h-9 shrink-0 rounded-lg sm:block border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50">
               Atur ulang
             </button>
           </div>
 
           {/* Product Count Bar */}
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <div className="hidden flex-wrap sm:flex items-center gap-2 pt-0.5">
             <span className="text-sm font-bold text-slate-800">
               {d ? `${d.listings.total.toLocaleString("id-ID")} Produk` : "Memuat…"}
             </span>
@@ -493,8 +493,64 @@ function Products() {
           </div>
         </div>
 
+        {/* ===== Daftar kartu (HP) ===== */}
+        <div className="space-y-2.5 border-t border-slate-200/80 bg-slate-50 p-2.5 sm:hidden">
+          {!d && <p className="py-12 text-center text-sm text-slate-400">Memuat daftar produk…</p>}
+          {d && !groups.length && <p className="py-12 text-center text-sm text-slate-400">Tidak ada produk.</p>}
+          {groups.map((g) => {
+            const first = g[0];
+            const key = `${first.marketplace_shop_id}:${first.item_id}`;
+            const prices = g.map((x) => x.price);
+            const [lo, hi] = [Math.min(...prices), Math.max(...prices)];
+            const totalStock = g.reduce((n, x) => n + x.stock, 0);
+            const st = d?.item_stats?.[key];
+            const [badgeText, badgeClass] = STATUS_BADGE[first.status] ?? [first.status, "bg-slate-100 text-slate-600 ring-slate-200"];
+            const demo = first.shop.is_demo;
+            return (
+              <div key={key} className="rounded-2xl bg-white p-3.5">
+                <div className="flex gap-3">
+                  <Link href={`/marketplace/publish?copy_shop=${first.marketplace_shop_id}&copy_item=${first.item_id}`} className="shrink-0">
+                    {first.image
+                      ? <img src={first.image} alt="" className="h-20 w-20 rounded-lg border border-slate-200/80 object-cover" />
+                      : <span className="flex h-20 w-20 items-center justify-center rounded-lg bg-slate-100 text-slate-300"><Package size={26} /></span>}
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-[15px] leading-snug text-slate-800">{first.name}</p>
+                    <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[11px] ring-1 ${badgeClass}`}>{badgeText}</span>
+                    <p className="mt-1 text-base font-semibold text-slate-900">{lo === hi ? rupiah(lo) : `${rupiah(lo)} – ${rupiah(hi)}`}</p>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex items-center justify-between text-[13px] text-slate-500">
+                  <span>Terjual {st ? st.sales.toLocaleString("id-ID") : "–"}</span>
+                  <span className={totalStock <= 0 ? "font-semibold text-rose-600" : totalStock <= 10 ? "font-semibold text-amber-600" : ""}>Stok {totalStock.toLocaleString("id-ID")}</span>
+                  {g.length > 1 && <span>{g.length} variasi</span>}
+                </div>
+                {!demo && (
+                  <div className="mt-3 flex items-center gap-2">
+                    <MoreMenu items={[
+                      ["Judul & Deskripsi", () => setTextItem({ shop: first.marketplace_shop_id, item: first.item_id })],
+                      ["Ubah SKU", () => setSkuKeys([key])],
+                      ["Cek Promo", () => setPromoItem({ shop: first.marketplace_shop_id, item: first.item_id, name: first.name })],
+                      ["Salin Produk", `/marketplace/publish?copy_shop=${first.marketplace_shop_id}&copy_item=${first.item_id}`],
+                      [boosted.has(key) ? "Sudah di Naikkan Otomatis" : "Naikkan Produk", boosted.has(key) ? null : () => boostKeys([key])],
+                      [first.status === "UNLIST" ? "Tampilkan" : "Arsipkan", () => setListed(first.status !== "UNLIST", [key])],
+                      ["Hapus Produk", () => deleteItem(first.marketplace_shop_id, first.item_id, first.name)],
+                    ]} />
+                    <Link href={`/marketplace/ads?shop=${first.marketplace_shop_id}`} className="flex h-9 flex-1 items-center justify-center rounded-lg border border-slate-200 text-[13px] text-slate-700">Iklankan</Link>
+                    <button onClick={() => (g.length > 1 ? setVarItem({ shop: first.marketplace_shop_id, item: first.item_id, name: first.name }) : setPriceKeys([key]))} className="flex h-9 flex-1 items-center justify-center rounded-lg border border-slate-200 text-[13px] text-slate-700">Harga/Stok</button>
+                    <button onClick={() => setTextItem({ shop: first.marketplace_shop_id, item: first.item_id })} className="flex h-9 flex-1 items-center justify-center rounded-lg border border-[#ee4d2d] text-[13px] font-medium text-[#ee4d2d]">Ubah</button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <Link href="/marketplace/publish" className="fixed inset-x-3 z-30 flex h-12 items-center justify-center rounded-xl bg-[#ee4d2d] text-[15px] font-semibold text-white shadow-lg sm:hidden" style={{ bottom: "calc(4rem + env(safe-area-inset-bottom))" }}>
+          Tambah Produk Baru
+        </Link>
+
         {/* Table Header & Product List */}
-        <div className="overflow-x-auto border-t border-slate-200/80">
+        <div className="hidden overflow-x-auto border-t border-slate-200/80 sm:block">
           <div className="min-w-[980px]">
             <div className={`${COLS} border-b border-slate-200/80 bg-slate-50 px-5 py-3 text-xs font-medium text-slate-500`}>
               <span className="flex items-center gap-3">
@@ -726,6 +782,8 @@ function Products() {
           </div>
         )}
       </Panel>
+      {/* Ruang untuk tombol "Tambah Produk Baru" yang melayang di HP */}
+      <div className="h-14 sm:hidden" />
     </div>
   );
 }

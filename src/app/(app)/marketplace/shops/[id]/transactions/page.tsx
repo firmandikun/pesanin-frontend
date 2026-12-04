@@ -308,19 +308,21 @@ export default function Transactions({ params }: { params: Promise<{ id: string 
 
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
           <ShopeeMark size={28} />
-          <span className="flex-1">
+          <span className="min-w-0 flex-1">
             <b className="block">Terhubung ke {shop.shop_name}</b>
             <span className="text-xs">Transaksi keuangan dipisahkan dari halaman pengaturan pengiriman.</span>
           </span>
-          <DateRangePicker
-            value={range}
-            onChange={(v) => {
-              setNotice("");
-              setExpanded(null);
-              setRange(v);
-              setPage(1);
-            }}
-          />
+          <div className="w-full sm:w-auto [&>*]:w-full sm:[&>*]:w-auto">
+            <DateRangePicker
+              value={range}
+              onChange={(v) => {
+                setNotice("");
+                setExpanded(null);
+                setRange(v);
+                setPage(1);
+              }}
+            />
+          </div>
         </div>
 
         <BackfillNotice show={backfilling} />
@@ -357,7 +359,7 @@ export default function Transactions({ params }: { params: Promise<{ id: string 
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6 print:grid-cols-6 print:gap-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-6 print:grid-cols-6 print:gap-2">
         {[
           ["Omzet", s.revenue, "text-navy"],
           ["Potongan", s.fees, "text-rose-600"],
@@ -366,9 +368,9 @@ export default function Transactions({ params }: { params: Promise<{ id: string 
           ["Biaya Iklan (Konversi)", s.ads, "text-violet-600"],
           ["Laba Bersih", s.gross_profit, s.gross_profit >= 0 ? "text-emerald-600" : "text-rose-600"],
         ].map(([l, v, c]) => (
-          <Panel key={l as string} className="p-4 print:border print:border-slate-200 print:shadow-none print:p-2.5">
+          <Panel key={l as string} className="p-3 sm:p-4 print:border print:border-slate-200 print:shadow-none print:p-2.5">
             <p className="text-xs text-slate-500 print:text-[10px]">{l as string}</p>
-            <p className={`mt-1 text-lg font-bold print:text-sm ${c}`}>{loading ? "…" : rupiah(v as number)}</p>
+            <p className={`mt-1 text-base font-bold sm:text-lg print:text-sm ${c}`}>{loading ? "…" : rupiah(v as number)}</p>
           </Panel>
         ))}
       </div>
@@ -382,7 +384,7 @@ export default function Transactions({ params }: { params: Promise<{ id: string 
 
       <Panel className="overflow-hidden print:border print:border-slate-200 print:shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 print:hidden">
-          <div className="relative min-w-[260px] flex-1 max-w-md">
+          <div className="relative w-full sm:min-w-[260px] sm:max-w-md sm:flex-1">
             <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
             <input
               className="input h-10 pl-9"
@@ -404,7 +406,43 @@ export default function Transactions({ params }: { params: Promise<{ id: string 
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* ===== Kartu transaksi (HP) ===== */}
+        <div className="divide-y divide-slate-100 sm:hidden print:hidden">
+          {loading && <p className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" />Memuat data transaksi…</p>}
+          {!loading && !displayRows.length && <p className="py-12 text-center text-sm text-slate-500">Tidak ada transaksi di periode ini.</p>}
+          {!loading && displayRows.map((r) => {
+            const adCost = r.ad_cost ?? 0;
+            const grossProfit = r.gross_profit ?? (r.net_revenue - r.cogs);
+            const created = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(r.created_at) ? r.created_at.replace(" ", "T") + "Z" : r.created_at);
+            return (
+              <div key={r.id} className="p-4">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-xs font-semibold text-navy">{r.order_sn}</p>
+                    <p className="mt-0.5 truncate text-sm text-slate-700">{r.items[0]?.name ?? r.customer_name}</p>
+                    <p className="text-[11px] text-slate-400">{created.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} WIB · {r.quantity} item</p>
+                  </div>
+                  <span className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold ${tones[r.status] ?? "bg-slate-100 text-slate-600"}`}>{statusLabels[r.status] ?? r.status}</span>
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-x-2 gap-y-2.5 rounded-xl bg-slate-50 p-3 text-xs">
+                  <div><dt className="text-slate-500">Jumlah</dt><dd className="font-semibold text-navy">{rupiah(r.revenue)}</dd></div>
+                  <div><dt className="text-slate-500">Biaya</dt><dd className="font-semibold text-rose-600">{r.fees < 0 ? "+" : "−"}{rupiah(Math.abs(r.fees))}</dd></div>
+                  <div><dt className="text-slate-500">Pendapatan</dt><dd className="font-semibold text-blue-600">{rupiah(r.net_revenue)}</dd></div>
+                  <div><dt className="text-slate-500">HPP</dt><dd className="font-semibold text-orange-600">{rupiah(r.cogs)}</dd></div>
+                  <div><dt className="text-slate-500">Iklan</dt><dd className="font-semibold text-violet-600">{r.is_advertised ? rupiah(adCost) : "–"}</dd></div>
+                  <div><dt className="text-slate-500">Laba</dt><dd className={`font-bold ${grossProfit >= 0 ? "text-emerald-600" : "text-rose-600"}`}>{rupiah(grossProfit)}</dd></div>
+                </dl>
+                {(r.missing_cost || (r.status !== "CANCELLED" && r.status !== "IN_CANCEL")) && (
+                  <p className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                    {r.status !== "CANCELLED" && r.status !== "IN_CANCEL" && <span className={`rounded px-1.5 py-0.5 ${r.fee_final ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{r.fee_final ? "Sudah cair" : "Estimasi penghasilan"}</span>}
+                    {r.missing_cost && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">HPP belum lengkap</span>}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="hidden overflow-x-auto sm:block print:block">
           <table className="w-full min-w-[1120px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>

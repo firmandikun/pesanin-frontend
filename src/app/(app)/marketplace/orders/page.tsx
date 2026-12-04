@@ -437,40 +437,40 @@ export default function ShopeeOrders() {
         </div>
 
         {/* Order type + sub-status */}
-        <div className="space-y-3 pt-5 text-sm">
+        <div className="space-y-3 pt-3 text-sm sm:pt-5">
           {showKilat && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-28 text-slate-500">Tipe Pesanan</span>
+            <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
+              <span className="hidden w-28 text-slate-500 sm:inline">Tipe Pesanan</span>
               {tab !== "shipping" && <button onClick={() => { setKind(""); setPage(1); }} className={pill(kind === "")}>Semua</button>}
               <button onClick={() => { setKind("order"); setPage(1); }} className={pill(kind === "order")}>Pesanan ({split.order})</button>
               <button onClick={() => { setKind("kilat"); if (tab === "perlu_kirim" && sub !== "perlu_kirim") setSub("perlu_kirim"); setPage(1); }} className={pill(kind === "kilat")}><span className="flex items-center gap-1.5"><KilatIcon size={15} />Pengiriman Kilat ({split.kilat})</span></button>
             </div>
           )}
           {tab === "shipping" && kind === "order" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-28 text-slate-500">Dikirim Dari</span>
+            <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
+              <span className="hidden w-28 text-slate-500 sm:inline">Dikirim Dari</span>
               <button onClick={() => { setStock(""); setPage(1); }} className={pill(stock === "")}>Semua</button>
               <button onClick={() => { setStock("seller"); setPage(1); }} className={pill(stock === "seller")}>Dikirim dari stok Penjual ({stockCounts.seller})</button>
               <button onClick={() => { setStock("kilat"); setPage(1); }} className={pill(stock === "kilat")}>Dikirim dari stok Pengiriman Kilat ({stockCounts.kilat})</button>
             </div>
           )}
           {tab === "done" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-28 text-slate-500">Periode</span>
+            <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
+              <span className="hidden w-28 text-slate-500 sm:inline">Periode</span>
               <button onClick={() => { setDoneScope("today"); setPage(1); }} className={pill(doneScope === "today")}>Selesai hari ini</button>
               <button onClick={() => { setDoneScope("all"); setPage(1); }} className={pill(doneScope === "all")}>Semua</button>
             </div>
           )}
           {tab === "cancelled" && (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-28 text-slate-500">Jenis</span>
+              <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
+                <span className="hidden w-28 text-slate-500 sm:inline">Jenis</span>
                 <button onClick={() => { setRetTab("returns"); setPage(1); }} className={pill(retTab === "returns")}>Pengembalian Barang/Dana{attention.returns ? ` (${attention.returns})` : ""}</button>
                 <button onClick={() => { setRetTab("pembatalan"); setCancelSub(""); setPage(1); }} className={pill(retTab === "pembatalan")}>Pembatalan{attention.cancel_requests ? ` (${attention.cancel_requests})` : ""}</button>
               </div>
               {retTab === "pembatalan" && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="w-28 text-slate-500">Status</span>
+                <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
+                  <span className="hidden w-28 text-slate-500 sm:inline">Status</span>
                   <button onClick={() => { setCancelSub(""); setPage(1); }} className={pill(cancelSub === "")}>Semua</button>
                   <button onClick={() => { setCancelSub("in_cancel"); setPage(1); }} className={`flex h-8 items-center gap-1.5 rounded-full border px-4 text-[13px] transition ${cancelSub === "in_cancel" ? "border-rose-500 bg-white font-semibold text-rose-600 ring-1 ring-rose-200" : (attention.cancel_requests ? "border-rose-300 bg-rose-50 font-medium text-rose-700 hover:border-rose-400" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}`}><XCircle size={13} className="text-rose-500" />Pembatalan Diajukan{attention.cancel_requests ? ` (${attention.cancel_requests})` : ""}</button>
                   <button onClick={() => { setCancelSub("cancelled"); setPage(1); }} className={pill(cancelSub === "cancelled")}>Telah Dibatalkan</button>
@@ -479,8 +479,8 @@ export default function ShopeeOrders() {
             </div>
           )}
           {tab === "perlu_kirim" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-28 text-slate-500">Status Pesanan</span>
+            <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
+              <span className="hidden w-28 text-slate-500 sm:inline">Status Pesanan</span>
               {SUB.filter(([k]) => k !== "pending" || sub === "pending" || (subCounts.pending ?? 0) > 0).map(([k, l]) => {
                 const count = subCounts[k];
                 const isCancel = k === "in_cancel";
@@ -511,8 +511,8 @@ export default function ShopeeOrders() {
             </div>
           )}
 
-          {/* Search + courier */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          {/* Search + courier (desktop) */}
+          <div className="hidden flex-wrap items-center gap-2 pt-1 sm:flex">
             <div className="flex min-w-[300px] flex-1">
               <Select className="input h-10 w-52 shrink-0 rounded-r-none bg-slate-50" value={by} onChange={(e) => setBy(e.target.value)} aria-label="Cari berdasarkan">
                 {SEARCH_BY.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -545,8 +545,8 @@ export default function ShopeeOrders() {
 
         {showingReturns ? <ReturnsList data={returns} fetching={retFetching} stale={retStale} onPage={setPage} perPage={perPage} onPerPage={setPerPage} showShop={!shopId} onOpen={setRetOpen} onOrder={(oid) => router.push(`/marketplace/orders/${oid}`)} /> : (<>
         {/* Result count, sort, mass actions */}
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-navy">
+        <div className="mt-3 flex flex-wrap items-center gap-3 sm:mt-6">
+          <h2 className="flex items-center gap-2 text-base font-bold text-navy sm:text-lg">
             {data ? `${total.toLocaleString("id-ID")} Pesanan` : "Memuat…"}
             {listFetching && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-600">
@@ -554,8 +554,8 @@ export default function ShopeeOrders() {
               </span>
             )}
           </h2>
-          <button onClick={() => { setDir(dir === "desc" ? "asc" : "desc"); setPage(1); }} className="ml-auto flex items-center gap-1.5 text-sm text-slate-600 hover:text-navy">
-            <ArrowDownUp size={15} />Urutkan: Tanggal pesanan ({dir === "desc" ? "terbaru ke terlama" : "terlama ke terbaru"})
+          <button onClick={() => { setDir(dir === "desc" ? "asc" : "desc"); setPage(1); }} className="ml-auto flex items-center gap-1.5 text-xs text-slate-600 hover:text-navy sm:text-sm">
+            <ArrowDownUp size={15} /><span className="hidden sm:inline">Urutkan: Tanggal pesanan </span>({dir === "desc" ? "terbaru" : "terlama"})
           </button>
           {(state === "to_ship" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(needsShipping) || shippableBk.length > 0) && (
             <button onClick={() => setShipTarget({ orders: rows.filter(needsShipping).map((o) => o.id), bookings: shippableBk.map((b) => b.id) })} className="flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"><Truck size={15} />Atur Pengiriman Massal</button>
@@ -577,7 +577,65 @@ export default function ShopeeOrders() {
           </div>
         )}
 
-        <div className="mt-3 overflow-x-auto">
+        {/* ===== Daftar kartu (HP) ===== */}
+        <div className={`-mx-5 mt-3 space-y-2 bg-slate-50 py-2 transition-opacity sm:hidden ${listFetching && listStale ? "pointer-events-none opacity-50" : ""}`}>
+          {!data && <p className="py-12 text-center text-sm text-slate-400">Memuat pesanan…</p>}
+          {data && rows.length === 0 && <p className="py-12 text-center text-sm text-slate-500">Pesanan Tidak Ditemukan</p>}
+          {rows.map((o) => {
+            const [title, desc, tone] = statusText(o);
+            const buyer = o.custom_fields?.buyer_username || o.customer_name;
+            const items = ((o.items ?? []) as Item[]).length ? (o.items as Item[]) : [{ name: o.variant ?? "Produk", qty: o.quantity } as Item];
+            const shipBy = o.custom_fields?.ship_by;
+            return (
+              <div key={o.id} className="bg-white">
+                <div className="flex items-center gap-2 px-4 pt-3.5">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-xs font-bold uppercase text-slate-600">{(buyer || "?").slice(0, 1)}</span>
+                  <span className="min-w-0 flex-1 truncate text-[15px] text-slate-800">{buyer}</span>
+                  <span className={`shrink-0 text-[15px] font-semibold ${tone === "text-navy" ? "text-slate-700" : tone}`}>{title}</span>
+                </div>
+                <button type="button" onClick={() => router.push(`/marketplace/orders/${o.id}`)} className="block w-full space-y-3 px-4 py-3 text-left">
+                  {items.slice(0, 2).map((i, k) => (
+                    <div key={k} className="flex gap-3">
+                      <Thumb src={i.image} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] text-slate-800">{i.name}</p>
+                        {i.variant && <p className="mt-0.5 flex justify-between gap-2 text-[13px] text-slate-500"><span className="truncate">Variasi: {i.variant}</span><span>x{i.qty}</span></p>}
+                        {!i.variant && <p className="mt-0.5 text-right text-[13px] text-slate-500">x{i.qty}</p>}
+                        {i.price ? <p className="mt-0.5 text-right text-[15px] text-slate-800">{rupiah(i.price)}</p> : null}
+                      </div>
+                    </div>
+                  ))}
+                  {items.length > 2 && <p className="text-center text-xs text-slate-500">+{items.length - 2} produk lainnya</p>}
+                </button>
+                <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-[15px]">
+                  <span className="text-slate-700"><b className="text-[#ee4d2d]">{items.length}</b> produk</span>
+                  <span className="text-slate-700">Total Pesanan: <b className="text-[#ee4d2d]">{rupiah(o.total)}</b></span>
+                </div>
+                <div className="flex items-center gap-3 border-t border-slate-100 px-4 py-3">
+                  <p className="min-w-0 flex-1 text-[13px] leading-snug text-slate-500">
+                    {desc}
+                    {shipBy && ["READY_TO_SHIP", "PROCESSED", "RETRY_SHIP"].includes(o.external_status ?? "") && <span className="block text-rose-600">Kirim sebelum {fmtShort(shipBy)}</span>}
+                  </p>
+                  {needsShipping(o) ? (
+                    <button disabled={!!busy} onClick={() => setShipTarget({ orders: [o.id], bookings: [] })} className="shrink-0 rounded-md bg-[#ee4d2d] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Atur Pengiriman</button>
+                  ) : canPrint(o) ? (
+                    <button disabled={!!busy} onClick={() => print([o])} className="shrink-0 rounded-md bg-[#ee4d2d] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Cetak Label</button>
+                  ) : canTrack(o) ? (
+                    <button onClick={() => setTrack(o)} className="shrink-0 rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-700">Lacak Paket</button>
+                  ) : (
+                    <button onClick={() => router.push(`/marketplace/orders/${o.id}`)} className="shrink-0 rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-700">Rincian</button>
+                  )}
+                </div>
+                <div className="flex justify-between border-t border-slate-100 px-4 py-2.5 text-[13px] text-slate-500">
+                  <span>No. Pesanan</span><span className="font-mono text-slate-700">#{o.external_order_sn}</span>
+                </div>
+              </div>
+            );
+          })}
+          {page === 1 && bookings.length > 0 && <p className="px-4 py-2 text-center text-xs text-slate-500">{bookings.length} Pengiriman Kilat: buka di tampilan desktop untuk mengaturnya.</p>}
+        </div>
+
+        <div className="mt-3 hidden overflow-x-auto sm:block">
           <div className="min-w-[960px]">
             <div className={`${COLS} rounded-t-lg bg-slate-50 px-4 py-3 text-[13px] font-medium text-slate-500`}>
               <span className="flex items-center gap-3">
