@@ -115,6 +115,7 @@ function Publish() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState("");
   const [mediaStep, setMediaStep] = useState("");
+  const [dimsNeeded, setDimsNeeded] = useState(false); // Shopee menolak tanpa ukuran paket
 
   // Kategori, GTIN & Spesifikasi
   const [cats, setCats] = useState<Cat[] | null>(null);
@@ -213,13 +214,16 @@ function Publish() {
         };
         if (m.category_id) { const parts = (m.category_path ?? "").split(" > "); setCat({ id: m.category_id, name: parts[parts.length - 1] || `Kategori ${m.category_id}`, path: m.category_path ?? "" }); }
         // Varian: harga jual per varian mengikuti rasio harga jual/HPP produk (markup sama untuk tiap varian).
-        const src = (m.tiers ?? []).slice(0, 2).filter((t) => t.options?.length);
+        // Data sumber bisa tidak lengkap (nama variasi/opsi kosong): rapikan dulu.
+        const src = (m.tiers ?? []).slice(0, 2)
+          .map((t, k) => ({ ...t, name: String(t?.name ?? "").trim() || `Variasi ${k + 1}`, options: (t?.options ?? []).map((o, j) => String(o ?? "").trim() || `Opsi ${j + 1}`) }))
+          .filter((t) => t.options.length);
         if (src.length) {
           const t: Tier[] = src.map((x) => ({ name: x.name.slice(0, 14), options: x.options.map((o) => o.slice(0, 20)) }));
           const ratio = c.cost_price > 0 && c.price > 0 ? c.price / c.cost_price : 1;
           setTiers(t);
           setModels(combos(t).map((index) => {
-            const sm = (m.models ?? []).find((x) => x.index.join(",") === index.join(","));
+            const sm = (m.models ?? []).find((x) => (x?.index ?? []).join(",") === index.join(","));
             const p = sm?.price ? Math.ceil((sm.price * ratio) / 100) * 100 : c.price;
             return { index, price: p, stock: sm?.stock ?? 0, cost_price: sm?.price ?? c.cost_price, sku: "" };
           }));
@@ -229,7 +233,7 @@ function Publish() {
         }
       }
       setImages((c.images ?? []).slice(0, 9).map(pendingImg));
-    }).catch((e) => setErr(e instanceof ApiError ? e.message : "Produk koleksi tidak ditemukan"));
+    }).catch((e) => setErr(e instanceof ApiError ? e.message : `Data produk koleksi tidak bisa dibaca: ${e instanceof Error ? e.message : String(e)}`));
   }, [collectId]);
 
   nextUrlRef.current = nextUrl;
@@ -437,6 +441,7 @@ function Publish() {
     ["spec", info?.brands.mandatory && brandId === 0 && !info.brands.list.some((b) => b.id === 0) && "Pilih merek"],
     ["spec", mainAttrs.filter((a) => !filled(a)).map((a) => `Isi atribut "${a.name}"`)[0]],
     ["info", !desc.trim() && "Deskripsi wajib diisi"],
+    ["ship", (dimsNeeded || lim?.dimension_mandatory) && !(+dims.length > 0 && +dims.width > 0 && +dims.height > 0) && "Isi ukuran paket (panjang × lebar × tinggi)"],
     ["sales", maxPurchase > 0 && minPurchase > maxPurchase && "Min. jumlah pembelian melebihi maks. jumlah pembelian"],
     ["info", desc.trim().length > 0 && desc.trim().length < 20 && "Deskripsi minimal 20 karakter"],
     ["info", lim && desc.length > lim.description_max && `Deskripsi maks ${lim.description_max} karakter`],
@@ -447,7 +452,6 @@ function Publish() {
     ["sales", wholesale.some((w) => !w.min || !w.max || !w.price || w.max < w.min || (basePrice > 0 && w.price >= basePrice)) && "Lengkapi harga grosir (jumlah min/maks & harga lebih murah dari harga normal)"],
     ["sales", wholesaleProblem],
     ["ship", (lim?.weight_mandatory ?? true) && !(weight > 0) && "Isi berat produk"],
-    ["ship", lim?.dimension_mandatory && !(dims.length && dims.width && dims.height) && "Isi ukuran paket"],
     ["ship", pickedShops.length > 0 && shopsWithoutCourier.length > 0 && "Produk tidak dapat disimpan jika tidak ada jasa kirim yang aktif"],
     ["ship", preOrder && lim && (dts < lim.dts_min || dts > lim.dts_max) && `Pre-order ${lim.dts_min}–${lim.dts_max} hari`],
     ["other", schedule && !publishAt && "Pilih jadwal ditampilkan"],
@@ -551,6 +555,7 @@ function Publish() {
         outcome[id] = { state: "ok", ...r };
       } catch (e) {
         outcome[id] = { state: "fail", message: e instanceof ApiError ? e.message : "Gagal" };
+        if (/ukuran paket|parcel size|package size/i.test(outcome[id].message ?? "")) setDimsNeeded(true);
       }
       setResults((x) => ({ ...x, [id]: outcome[id] }));
     }
@@ -965,7 +970,7 @@ function Publish() {
 
           <Section id="ship" sref={(el) => { refs.current["ship"] = el; }} issues={tried ? sectionProblems("ship") : []} title="Pengiriman">
             <Row label="Berat" req><div className="relative max-w-xs"><input type="number" className="input h-10 pr-10" placeholder="Masukkan berat" value={weight || ""} onChange={(e) => setWeight(+e.target.value)} /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">gr</span></div></Row>
-            <Row label="Ukuran Paket" req={lim?.dimension_mandatory} hint="Ukuran setelah dikemas, untuk menghitung ongkir volumetrik.">
+            <Row label="Ukuran Paket" req={lim?.dimension_mandatory || dimsNeeded} hint="Ukuran setelah dikemas, untuk menghitung ongkir volumetrik.">
               <div className="grid max-w-md grid-cols-3 gap-2">
                 {([["width", "L (Lebar)"], ["length", "P (Panjang)"], ["height", "T (Tinggi)"]] as const).map(([k, l]) => (
                   <div key={k} className="relative"><input type="number" className="input h-10 pr-9" placeholder={l} value={dims[k]} onChange={(e) => setDims({ ...dims, [k]: e.target.value })} /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">cm</span></div>
