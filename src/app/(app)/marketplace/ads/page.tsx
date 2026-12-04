@@ -602,7 +602,61 @@ export default function ShopeeAds() {
               </div>
             ) : (
               /* Tab 1: Iklan Individual, Grup Iklan & Iklan Otomatis Table */
-              <div className="overflow-x-auto">
+              <>
+              {/* ===== Kartu iklan (HP): angka utama + "Lihat detail" untuk semua metrik ===== */}
+              <div className="divide-y divide-slate-100 sm:hidden">
+                {filteredRows.map((r) => {
+                  const st = STATUS_META[r.status] ?? STATUS_META.ongoing;
+                  const pRoas = calcRoas(r), pCtr = calcCtr(r), pCr = calcCr(r), pCpc = calcCpc(r), pCpm = calcCpm(r), pCpa = calcCpa(r), pAcos = calcAcos(r);
+                  const sold = r.items_sold || r.orders;
+                  const isGroupOrAuto = r.kind === "group" || r.kind === "auto";
+                  const diag = r.expense > 0 && r.orders === 0 ? ["Tidak Ada Pesanan", "text-amber-600"] : r.expense > 0 && pRoas < 4 ? ["ROAS Rendah", "text-rose-600"] : ["Baik", "text-emerald-600"];
+                  const Stat = ({ l, v, sub, c = "text-slate-800" }: { l: string; v: React.ReactNode; sub?: React.ReactNode; c?: string }) => (
+                    <div className="min-w-0"><p className="text-[11px] text-slate-500">{l}</p><p className={`truncate text-sm font-semibold ${c}`}>{v}</p>{sub && <p className="truncate text-[10px] text-slate-400">{sub}</p>}</div>
+                  );
+                  return (
+                    <div key={r.key} className="px-4 py-4">
+                      <div className="flex gap-3">
+                        {isGroupOrAuto ? <CollageThumb images={r.collage} fallbackIcon={r.kind === "group" ? "group" : "auto"} />
+                          : r.image ? <img src={r.image} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200 object-cover" />
+                          : <span className="h-14 w-14 shrink-0 rounded-md bg-slate-100" />}
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-[14px] font-semibold leading-snug text-slate-800">{r.title}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${r.kind === "auto" ? "bg-orange-50 text-[#ee4d2d]" : r.kind === "group" ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-600"}`}>{r.subtitle}</span>
+                            <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${st.badge}`}><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{st.label}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3">
+                        <Stat l="Biaya Iklan" v={rupiah(r.expense)} sub={`+PPN ${rupiah(Math.round(r.expense * 1.11))}`} />
+                        <Stat l="Penjualan" v={rupiah(r.gmv)} />
+                        <Stat l="ROAS" v={fmtDec(pRoas)} c={r.expense > 0 && pRoas < 4 ? "text-rose-600" : "text-slate-800"} />
+                      </div>
+                      <details className="group mt-2">
+                        <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-1 py-2 text-[13px] font-semibold text-sky-600 [&::-webkit-details-marker]:hidden">
+                          <span><span className="group-open:hidden">Lihat detail</span><span className="hidden group-open:inline">Tutup detail</span></span>
+                          <ChevronDown size={16} className="transition group-open:rotate-180" />
+                        </summary>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border border-slate-100 p-3">
+                          <Stat l="Modal Harian" v={r.budget && r.budget > 0 ? rupiah(r.budget) : "Tak Terbatas"} />
+                          <Stat l="Target ROAS" v={r.roas_target && r.roas_target > 0 ? fmtDec(r.roas_target, 1) : "-"} />
+                          <Stat l="Diagnosis" v={diag[0]} c={diag[1]} />
+                          <Stat l="Iklan Dilihat" v={fmtCompact(r.impressions)} sub={`CPM ${rupiah(pCpm)}`} />
+                          <Stat l="Jumlah Klik" v={r.clicks.toLocaleString("id-ID")} sub={`CPC ${rupiah(pCpc)}`} />
+                          <Stat l="Persentase Klik" v={`${fmtDec(pCtr)}%`} />
+                          <Stat l="Konversi" v={r.orders.toLocaleString("id-ID")} />
+                          <Stat l="Tingkat Konversi" v={`${fmtDec(pCr)}%`} />
+                          <Stat l="Produk Terjual" v={sold.toLocaleString("id-ID")} />
+                          <Stat l="Biaya per Konversi" v={fmtRpDec(pCpa)} c="text-[#ee4d2d]" />
+                          <Stat l="ACOS" v={`${fmtDec(pAcos)}%`} />
+                        </div>
+                      </details>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[1260px] border-collapse text-left text-xs tabular-nums">
                   <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-500">
                     <tr>
@@ -923,6 +977,7 @@ export default function ShopeeAds() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         </>
