@@ -31,6 +31,9 @@ const short = (n: number) => {
   return a >= 1e9 ? `${s}${(a / 1e9).toFixed(1).replace(".", ",")} M` : a >= 1e6 ? `${s}${(a / 1e6).toFixed(1).replace(".", ",")} jt` : a >= 1e3 ? `${s}${Math.round(a / 1e3)} rb` : `${s}${a}`;
 };
 
+/** Kartu HP: angka ≥ 100 juta diringkas (Rp1,2 M / Rp350 jt) supaya tidak keluar dari kartu; angka lengkap di tooltip. */
+const money = (n: number) => (Math.abs(n) >= 1e8 ? `Rp${short(n).replace(" ", "\u00a0")}` : rupiah(n));
+
 const STEPS: { key: string; title: string; href: string; icon: LucideIcon }[] = [
   { key: "product", title: "Tambahkan produk", href: "/products/new", icon: Package },
   { key: "order", title: "Dapatkan pesanan pertama", href: "/orders", icon: Truck },
@@ -104,7 +107,7 @@ export default function Dashboard() {
           <p className="text-xs text-white/80">Selamat datang</p>
           <p className="truncate text-xl font-bold">{user?.store_name}</p>
         </section>
-        <section className="mx-4 -mt-12 grid grid-cols-4 rounded-2xl bg-white py-3.5 shadow-sm">
+        <section className="mx-4 -mt-12 grid divide-x divide-slate-100 rounded-2xl bg-white py-3.5 shadow-sm" style={{ gridTemplateColumns: `repeat(${d ? Math.max(1, Math.min(4, actions.length)) : 4}, minmax(0, 1fr))` }}>
           {(d ? actions.slice(0, 4) : Array.from({ length: 4 })).map((a: any, i) => a ? (
             <Link key={a.label} href={a.href} className="flex flex-col items-center px-1 text-center">
               <b className={`text-2xl leading-tight ${a.n > 0 ? "text-[#ee4d2d]" : "text-slate-800"}`}>{a.n}</b>
@@ -121,14 +124,14 @@ export default function Dashboard() {
           ))}
         </section>
         <section className="mx-4 grid grid-cols-2 gap-3">
-          <Link href="/reports/sales" className="rounded-2xl bg-white p-3.5">
+          <Link href="/reports/sales" className="min-w-0 rounded-2xl bg-white p-3.5">
             <p className="text-xs text-slate-500">Omset hari ini</p>
-            <p className="mt-0.5 text-lg font-bold text-slate-800">{s ? rupiah(s.revenue) : "…"}</p>
+            <p className="mt-0.5 truncate text-lg font-bold text-slate-800" title={s ? rupiah(s.revenue) : undefined}>{s ? money(s.revenue) : "…"}</p>
             <p className="text-[11px] text-slate-400">{s ? `${s.orders} pesanan` : ""}</p>
           </Link>
-          <Link href="/reports/profit" className="rounded-2xl bg-white p-3.5">
+          <Link href="/reports/profit" className="min-w-0 rounded-2xl bg-white p-3.5">
             <p className="text-xs text-slate-500">Laba bersih</p>
-            <p className="mt-0.5 text-lg font-bold text-[#e05510]">{s ? rupiah(s.net_profit) : "…"}</p>
+            <p className="mt-0.5 truncate text-lg font-bold text-[#e05510]" title={s ? rupiah(s.net_profit) : undefined}>{s ? money(s.net_profit) : "…"}</p>
             <p className="text-[11px] text-slate-400">{s ? `Margin ${String(s.margin).replace(".", ",")}%` : ""}</p>
           </Link>
         </section>
@@ -179,7 +182,7 @@ export default function Dashboard() {
         </Link>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
+      <div className="grid gap-5 xl:grid-cols-[1fr_380px] [&>*]:min-w-0">
         <section className="rounded-xl bg-white p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div><h2 className="font-bold text-navy">Omset & laba bersih</h2><p className="text-xs text-slate-500">Laba bersih = omset − potongan admin − HPP − biaya iklan</p></div>
@@ -215,16 +218,16 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-2 [&>*]:min-w-0">
         <section className="rounded-xl bg-white p-5">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold text-navy">Produk terlaris</h2><Link href="/reports/research" className="text-xs font-semibold text-brand-600">Riset produk</Link></div>
           {d && !d.top_products.length && <p className="py-10 text-center text-sm text-slate-400">Belum ada penjualan.</p>}
-          <table className="w-full text-sm">
-            {!!d?.top_products.length && <thead className="text-left text-xs text-slate-400"><tr><th className="pb-2 font-medium">Produk</th><th className="pb-2 text-right font-medium">Terjual</th><th className="pb-2 text-right font-medium">Omset</th><th className="pb-2 text-right font-medium">Margin</th></tr></thead>}
+          <table className="w-full table-fixed text-sm">
+            {!!d?.top_products.length && <thead className="text-left text-xs text-slate-400"><tr><th className="pb-2 font-medium">Produk</th><th className="w-14 pb-2 text-right font-medium">Terjual</th><th className="w-16 pb-2 text-right font-medium">Omset</th><th className="w-14 pb-2 text-right font-medium">Margin</th></tr></thead>}
             <tbody className="divide-y divide-slate-100">
               {d?.top_products.map((t, i) => (
                 <tr key={t.name + i}>
-                  <td className="py-2.5 pr-2"><span className="flex items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-bold text-slate-500">{i + 1}</span><span className="line-clamp-1 text-slate-700">{t.name}</span></span></td>
+                  <td className="py-2.5 pr-2"><span className="flex items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-bold text-slate-500">{i + 1}</span><span className="line-clamp-2 min-w-0 break-words leading-snug text-slate-700" title={t.name}>{t.name}</span></span></td>
                   <td className="py-2.5 text-right text-slate-600">{t.qty}</td>
                   <td className="py-2.5 text-right font-semibold text-navy">{short(t.revenue)}</td>
                   <td className={`py-2.5 text-right ${t.margin === null ? "text-slate-300" : t.margin < 15 ? "font-semibold text-rose-600" : "text-slate-600"}`}>{t.margin === null ? "-" : `${t.margin}%`}</td>
