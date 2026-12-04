@@ -235,7 +235,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <aside className={`app-shell-chrome no-scrollbar fixed bottom-0 left-0 top-14 z-30 overflow-y-auto bg-[#FE551B] pb-24 pt-3 transition-[width,transform] duration-300 ease-out
         ${mobile ? "translate-x-0 shadow-xl" : "-translate-x-full"} lg:translate-x-0 lg:shadow-none ${collapsed ? "w-[68px]" : "w-[230px]"}`}>
         <nav className={`space-y-0.5 text-[13px] transition-[padding] duration-300 ${collapsed ? "px-2.5" : "px-3"}`}>
-          {NAV.map((item) => {
+          {NAV.map((item, i) => {
             const Icon = item.icon;
             const childActive = item.children?.some((c) => isActive(c.href));
             const active = item.href ? isActive(item.href) : false;
@@ -248,7 +248,7 @@ function Shell({ children }: { children: React.ReactNode }) {
               </span>
             );
             return (
-              <div key={item.label}>
+              <div key={`${item.key ?? item.label}-${i}`}>
                 {item.href === "#whats-new" ? <button className="w-full text-left" title={item.label} onClick={() => setNews(true)}>{row}</button>
                   : item.href ? <Link href={item.href} onClick={() => setMobile(false)} title={item.label}>{row}</Link>
                   : <button className="w-full text-left" title={item.label} onClick={() => { setCollapsed(false); setOpen({ ...open, [item.label]: !isOpen }); }}>{row}</button>}
@@ -256,10 +256,10 @@ function Shell({ children }: { children: React.ReactNode }) {
                   <div className={`grid transition-[grid-template-rows,opacity,visibility] duration-200 ease-out ${isOpen && !collapsed ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0"}`}>
                     <div className="overflow-hidden">
                       <div className="mb-1.5 ml-8 mt-0.5 space-y-0.5">
-                        {item.children.map((c) => {
+                        {item.children.map((c, j) => {
                           const on = isActive(c.href);
                           return (
-                            <Link key={c.href} href={c.href} onClick={() => setMobile(false)} tabIndex={isOpen && !collapsed ? 0 : -1}
+                            <Link key={`${c.href}-${j}`} href={c.href} onClick={() => setMobile(false)} tabIndex={isOpen && !collapsed ? 0 : -1}
                               className={`flex items-center rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${on ? "bg-white/20 font-medium text-white" : "text-white/85 hover:bg-white/10 hover:text-white"}`}>
                               {c.label}
                               {c.lock && <span title={`Tersedia mulai paket ${c.lock}`} className="ml-auto rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200">{c.lock}</span>}

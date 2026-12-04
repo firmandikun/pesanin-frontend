@@ -541,7 +541,9 @@ function Products() {
                         />
                         {first.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={first.image} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200/80 object-cover" />
+                          <Link href={`/marketplace/publish?copy_shop=${first.marketplace_shop_id}&copy_item=${first.item_id}`} title="Buka detail & edit foto" className="shrink-0">
+                            <img src={first.image} alt="" className="h-14 w-14 rounded-md border border-slate-200/80 object-cover hover:ring-2 hover:ring-[#ee4d2d]/40" />
+                          </Link>
                         ) : (
                           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-300">
                             <Package size={22} />

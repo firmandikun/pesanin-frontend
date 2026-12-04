@@ -8,6 +8,7 @@ import { DateTimePicker } from "@/components/molecules/DatePicker";
 import { Dialog, PageHead, Panel, Toggle } from "@/components/organisms/features/kit";
 import { Select } from "@/components/atoms/Select";
 import { api, ApiError, rupiah } from "@/lib/api";
+import { PhotoDesigner } from "@/components/organisms/features/marketplace/PhotoDesigner";
 
 type Cat = { id: number; name: string; path: string };
 type Attr = { id: number; name: string; mandatory: boolean; input_type: number; validation: number; units: string[]; values: { id: number; name: string }[] };
@@ -67,6 +68,7 @@ function Publish() {
   const [desc, setDesc] = useState("");
   const [images, setImages] = useState<Img[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
   const [video, setVideo] = useState<VideoUpload | null>(null);
   const [videoPreview, setVideoPreview] = useState("");
   const [uploadingVideo, setUploadingVideo] = useState(false);
@@ -504,10 +506,11 @@ function Publish() {
                   <div className="flex flex-wrap gap-2">
                     {images.map((im, i) => (
                       <div key={im.id} className="group relative h-24 w-24 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                        <img src={im.url} alt="" className="h-full w-full object-cover" />
+                        <button type="button" onClick={() => setEditing(i)} className="block h-full w-full" title="Klik untuk edit foto"><img src={im.url} alt="" className="h-full w-full object-cover" /></button>
                         {i === 0 && <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-[10px] font-semibold text-white">Foto Sampul</span>}
                         <div className="absolute right-1 top-1 hidden gap-1 group-hover:flex">
                           {i > 0 && <button onClick={() => setImages([im, ...images.filter((x) => x.id !== im.id)])} className="rounded-md bg-white/90 px-1 text-[10px] font-semibold text-navy" title="Jadikan sampul">Sampul</button>}
+                          <button onClick={() => setEditing(i)} className="rounded-md bg-white/90 px-1 text-[10px] font-semibold text-[#ee4d2d]" title="Edit foto">Edit</button>
                           <button onClick={() => setImages(images.filter((x) => x.id !== im.id))} className="rounded-md bg-white/90 p-1 text-rose-600" aria-label="Hapus foto"><Trash2 size={12} /></button>
                         </div>
                       </div>
@@ -519,7 +522,24 @@ function Publish() {
                       </label>
                     )}
                   </div>
-                  <p className="mt-2 text-[11px] text-slate-400">JPG/PNG, maksimal 10 MB per foto.</p>
+                  <p className="mt-2 text-[11px] text-slate-400">JPG/PNG, maksimal 10 MB per foto. Klik foto untuk menambah bingkai, label promo, atau harga.</p>
+                  {editing !== null && images[editing] && (
+                    <PhotoDesigner
+                      src={images[editing].url}
+                      name={name}
+                      price={price}
+                      onClose={() => setEditing(null)}
+                      onSave={async (file) => {
+                        const fd = new FormData();
+                        fd.append("files[]", file);
+                        const [added] = await api<Img[]>("/marketplace/publish/images", { method: "POST", body: fd });
+                        if (!added) throw new Error("Upload foto gagal");
+                        const at = editing;
+                        setImages((list) => list.map((x, k) => (k === at ? added : x)));
+                        setEditing(null);
+                      }}
+                    />
+                  )}
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
                   <div className="mb-3"><p className="text-sm font-semibold text-slate-700">Video Produk <span className="font-normal text-slate-400">(opsional)</span></p><p className="text-xs text-slate-400">MP4/MOV · maksimal 30 MB</p></div>

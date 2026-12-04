@@ -213,7 +213,6 @@ export default function DropshipCatalogPage() {
           </button>
         )}
       </PageHead>
-
       {/* Main Tabs: Katalog Produk vs Produk Dropship Saya */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
