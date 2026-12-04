@@ -7,6 +7,7 @@ import { NotificationBell } from "@/components/organisms/NotificationBell";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { FloatingChatDrawer } from "@/components/organisms/features/inbox/FloatingChatDrawer";
+import { InstallPrompt } from "@/components/templates/InstallPrompt";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { loadSiteConfig, SidebarMenuItem } from "@/lib/site";
@@ -320,6 +321,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </main>
       <FloatingChatDrawer />
+      <InstallPrompt />
       <button className="print:hidden fixed bottom-5 left-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg" aria-label="Bantuan"><MessageSquareMore size={22} /></button>
     </div>
   );

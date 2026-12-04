@@ -15,7 +15,8 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#FE551B" };
+// Kunci zoom (pinch) agar terasa seperti aplikasi; input dibuat ≥16px supaya iPhone tidak auto-zoom saat mengetik.
+export const viewport: Viewport = { themeColor: "#FE551B", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
