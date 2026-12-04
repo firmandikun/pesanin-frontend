@@ -67,6 +67,21 @@ const PENDING = "pending:";
 const isPending = (id?: string | null) => !!id && id.startsWith(PENDING);
 const pendingImg = (url: string): Img => ({ id: PENDING + url, url, name: url.split("/").pop() || "foto" });
 
+/** Pekerjaan lama (foto/video ke Shopee, Deskripsi AI) jalan di antrean server; halaman menunggu hasilnya. */
+type Job<T> = { id: string; status: "queued" | "running" | "done" | "failed"; progress?: [number, number]; result?: T; error?: string };
+async function runJob<T>(kind: "images" | "video" | "ai", payload: Record<string, unknown>, onProgress?: (j: Job<T>) => void): Promise<T> {
+  let j = await api<Job<T>>("/marketplace/publish/jobs", { method: "POST", json: { kind, ...payload } });
+  const until = Date.now() + 10 * 60 * 1000;
+  while (j.status === "queued" || j.status === "running") {
+    if (Date.now() > until) throw new ApiError(408, "Proses terlalu lama. Coba lagi.");
+    onProgress?.(j);
+    await new Promise((r) => setTimeout(r, 2000));
+    j = await api<Job<T>>(`/marketplace/publish/jobs/${j.id}`);
+  }
+  if (j.status === "failed") throw new ApiError(422, j.error || "Proses gagal");
+  return j.result as T;
+}
+
 export default function PublishPage() {
   return <Suspense fallback={null}><Publish /></Suspense>;
 }
@@ -99,6 +114,7 @@ function Publish() {
   const [minPurchase, setMinPurchase] = useState(1);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState("");
+  const [mediaStep, setMediaStep] = useState("");
 
   // Kategori, GTIN & Spesifikasi
   const [cats, setCats] = useState<Cat[] | null>(null);
@@ -172,11 +188,16 @@ function Publish() {
       // Sudah pernah diedit di form ini: pulihkan semua isian persis (foto & video sudah di Shopee, tidak diunggah ulang).
       const f = m?.form;
       if (f) {
-        setImages(f.images ?? []); setGtin(f.gtin ?? ""); setNoGtin(f.noGtin ?? true);
+        // Foto form kosong (mis. disimpan sebelum foto selesai dimuat) → pakai foto koleksi.
+        setImages(f.images?.length ? f.images : (c.images ?? []).slice(0, 9).map(pendingImg));
+        if (!f.video && m?.video) { setVideo({ video_upload_id: PENDING + m.video, name: "video-sumber.mp4", size: 0 }); setVideoPreview(m.video); }
+        setGtin(f.gtin ?? ""); setNoGtin(f.noGtin ?? true);
         setDims(f.dims ?? { length: "", width: "", height: "" }); setDangerous(!!f.dangerous); setOffChannels(f.offChannels ?? []);
         setPreOrder(!!f.preOrder); setCondition(f.condition ?? "NEW"); setWholesale(f.wholesale ?? []); setMaxPurchase(f.maxPurchase ?? 0); setMinPurchase(f.minPurchase ?? 1);
         if (f.video) { setVideo(f.video); if (f.videoPreview) setVideoPreview(f.videoPreview); }
-        setTiers(f.tiers ?? []); setModels(f.tiers?.length ? f.models ?? [] : []);
+        const srcOpt = (m?.tiers?.[0]?.images ?? []) as (string | null)[];
+        setTiers((f.tiers ?? []).map((t, j) => (j === 0 && !t.option_images?.some(Boolean) && srcOpt.some(Boolean) ? { ...t, option_images: t.options.map((_, k) => (srcOpt[k] ? pendingImg(srcOpt[k]!) : null)) } : t)));
+        setModels(f.tiers?.length ? f.models ?? [] : []);
         pendingCopy.current = { brand_id: f.brandId ?? 0, dts: f.dts ?? 7, answers: f.answers ?? {} };
         if (f.cat) setCat(f.cat);
         return;
@@ -243,7 +264,7 @@ function Publish() {
       if (c.category) setCat(c.category);
       if (c.images.length) {
         setUploading(true);
-        api<Img[]>("/marketplace/publish/images", { method: "POST", json: { urls: c.images } }).then(setImages)
+        runJob<Img[]>("images", { urls: c.images.slice(0, 9) }).then(setImages)
           .catch((e) => setErr(e instanceof ApiError ? e.message : "Foto produk gagal disalin, tambahkan ulang.")).finally(() => setUploading(false));
       }
     }).catch((e) => setErr(e instanceof ApiError ? e.message : "Gagal mengambil produk sumber dari Shopee")).finally(() => setCopying(false));
@@ -266,7 +287,7 @@ function Publish() {
     } else { setTiers([]); setModels([]); }
     if (p.images?.length) {
       setUploading(true);
-      api<Img[]>("/marketplace/publish/images", { method: "POST", json: { urls: p.images.slice(0, 9) } }).then(setImages).catch(() => setImages([])).finally(() => setUploading(false));
+      runJob<Img[]>("images", { urls: p.images.slice(0, 9) }).then(setImages).catch(() => setImages([])).finally(() => setUploading(false));
     }
   }, [productId, products]);
 
@@ -448,7 +469,7 @@ function Publish() {
     setAiBusy(true); setAiErr("");
     try {
       const specs = (info?.attributes ?? []).map((a) => { const v = answers[a.id]; if (!v) return ""; const names = a.values.filter((x) => v.value_ids?.includes(x.id)).map((x) => x.name); const val = [...names, v.text].filter(Boolean).join(", "); return val ? `${a.name}: ${val}${v.unit ? " " + v.unit : ""}` : ""; }).filter(Boolean).join("; ");
-      const r = await api<{ description: string }>("/marketplace/publish/ai-description", { method: "POST", json: { name, description: desc, category: cat?.path ?? "", specs, variants: liveTiers.map((t) => `${t.name}: ${t.options.join(", ")}`).join("; ") } });
+      const r = await runJob<{ description: string }>("ai", { name, description: desc, category: cat?.path ?? "", specs, variants: liveTiers.map((t) => `${t.name}: ${t.options.join(", ")}`).join("; ") });
       if (!desc.trim() || confirm("Ganti deskripsi sekarang dengan hasil Deskripsi AI?")) setDesc(r.description);
     } catch (e) { setAiErr(e instanceof ApiError ? e.message : "Deskripsi AI gagal"); } finally { setAiBusy(false); }
   };
@@ -491,7 +512,7 @@ function Publish() {
     try {
       const up = async (urls: string[]) => {
         const out: Img[] = [];
-        for (let i = 0; i < urls.length; i += 9) out.push(...await api<Img[]>("/marketplace/publish/images", { method: "POST", json: { urls: urls.slice(i, i + 9) } }));
+        out.push(...await runJob<Img[]>("images", { urls }, (j) => setMediaStep(j.progress ? `Mengunggah foto ke Shopee (${j.progress[0]}/${j.progress[1]})…` : "Menyiapkan unggah foto…")));
         return out;
       };
       const pend = imgs.filter((i) => isPending(i.id));
@@ -502,11 +523,13 @@ function Publish() {
         tierList = tierList.map((t) => ({ ...t, option_images: t.option_images?.map((o) => (o && isPending(o.id) ? got[k++] : o)) })); setTiers(tierList);
       }
       if (vid && isPending(vid.video_upload_id)) {
-        vid = await api<VideoUpload>("/marketplace/publish/video", { method: "POST", json: { url: vid.video_upload_id.slice(PENDING.length), shop_id: targets[0] } }); setVideo(vid);
+        setMediaStep("Mengunggah video ke Shopee…");
+        vid = await runJob<VideoUpload>("video", { url: vid.video_upload_id.slice(PENDING.length), shop_id: targets[0] }); setVideo(vid);
       }
     } catch (e) {
-      setErr(e instanceof ApiError ? `Upload media ke Shopee gagal: ${e.message}` : "Upload media ke Shopee gagal"); setRunning(false); return;
+      setErr(e instanceof ApiError ? `Upload media ke Shopee gagal: ${e.message}` : "Upload media ke Shopee gagal"); setRunning(false); setMediaStep(""); return;
     }
+    setMediaStep("");
     setResults((r) => ({ ...r, ...Object.fromEntries(targets.map((id) => [id, { state: "wait" }])) }));
     const body = {
       product_id: productId ? Number(productId) : null, name: name.trim(), description: desc.trim(), category_id: cat!.id,
@@ -770,7 +793,7 @@ function Publish() {
                     </div>
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-orange-50/70 px-4 py-3">
                       <span className="flex items-center gap-2 text-sm font-semibold text-[#ee4d2d]"><span className="text-lg">✦</span>Membantu untuk mendapatkan deskripsi yang lebih baik</span>
-                      <button type="button" onClick={aiDescribe} disabled={aiBusy || name.trim().length < 3} className="flex h-9 items-center gap-2 rounded-lg border border-[#ee4d2d] bg-white px-4 text-sm font-semibold text-[#ee4d2d] disabled:opacity-50">{aiBusy && <Loader2 size={14} className="animate-spin" />}Deskripsi AI</button>
+                      <button type="button" onClick={aiDescribe} disabled={aiBusy || name.trim().length < 3} className="flex h-9 items-center gap-2 rounded-lg border border-[#ee4d2d] bg-white px-4 text-sm font-semibold text-[#ee4d2d] disabled:opacity-50">{aiBusy && <Loader2 size={14} className="animate-spin" />}{aiBusy ? "Sedang menulis…" : "Deskripsi AI"}</button>
                     </div>
                     {aiErr && <p className="mt-2 text-xs text-rose-600">{aiErr}</p>}
                   </div>
@@ -1116,6 +1139,7 @@ function Publish() {
       {/* Action bar */}
       <div className="sticky bottom-0 z-30 rounded-t-xl border border-slate-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgba(15,23,42,0.3)] backdrop-blur">
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
+          {mediaStep && <span className="mr-auto flex items-center gap-2 text-xs text-slate-600"><Loader2 size={13} className="animate-spin text-[#ee4d2d]" />{mediaStep}</span>}
           {tried && problems.length > 0 && <button onClick={() => go(problems[0][0])} className="mr-auto truncate text-left text-xs text-rose-600">{problems[0][1]}{problems.length > 1 && ` (+${problems.length - 1} lagi)`}</button>}
           {failed.length > 0 && !running && <button onClick={() => publish(schedule ? "UNLIST" : "NORMAL", failed)} className="flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-navy"><RotateCcw size={15} />Ulangi yang gagal</button>}
           <Link href={collectId ? "/marketplace/collect" : "/marketplace/products"} className="hidden h-10 items-center rounded-lg border border-slate-200 px-4 sm:flex text-sm font-medium text-slate-700 hover:bg-slate-50">Kembali</Link>
