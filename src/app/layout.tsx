@@ -1,12 +1,21 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { DialogHost } from "@/components/molecules/Dialogs";
 import { QueryProvider } from "@/components/templates/QueryProvider";
+import { RegisterSW } from "@/components/templates/RegisterSW";
 
 export const metadata: Metadata = {
   title: "Pesanin — Terima pesanan rapi, tanpa ribet",
   description: "Pesanin: form order, checkout dengan ongkir otomatis, COD, follow up WhatsApp, dan landing page untuk jualan online.",
+  applicationName: "Pesanin",
+  appleWebApp: { capable: true, title: "Pesanin", statusBarStyle: "default" },
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
+
+export const viewport: Viewport = { themeColor: "#FE551B" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
-      <body suppressHydrationWarning><QueryProvider>{children}<DialogHost /></QueryProvider></body>
+      <body suppressHydrationWarning><QueryProvider>{children}<DialogHost /></QueryProvider><RegisterSW /></body>
     </html>
   );
 }

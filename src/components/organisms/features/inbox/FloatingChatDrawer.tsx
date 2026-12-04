@@ -58,6 +58,12 @@ const shortTime = (iso: string | null) => {
 export function FloatingChatDrawer() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Logo Pesanin diklik (kembali ke beranda): tutup panel & jendela chat.
+  useEffect(() => {
+    const close = () => { setOpen(false); setActive(null); };
+    window.addEventListener("pesanin:home", close);
+    return () => window.removeEventListener("pesanin:home", close);
+  }, []);
   const [notifOpen, setNotifOpen] = useState(false);
   const [tab, setTab] = useState<"today" | "all">("all");
   const [q, setQ] = useState("");
@@ -183,7 +189,7 @@ export function FloatingChatDrawer() {
     <div className="print:hidden">
       {/* Docked Chat Popup Window (sits cleanly to the left of the right-hand Chat Drawer) */}
       {open && active && (
-        <div className="fixed bottom-0 right-0 z-40 flex h-[540px] max-h-[calc(100vh-4.5rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:right-[368px] sm:w-[380px]">
+        <div className="fixed inset-x-0 bottom-0 top-14 z-40 flex w-full flex-col overflow-hidden bg-white sm:inset-x-auto sm:top-auto sm:right-[368px] sm:h-[540px] sm:max-h-[calc(100vh-4.5rem)] sm:w-[380px] sm:rounded-t-2xl sm:border sm:border-slate-200 sm:shadow-2xl">
           <div className="flex items-center gap-2.5 border-b border-slate-100 bg-white px-3.5 py-2.5">
             <button type="button" onClick={() => setActive(null)} className="rounded p-1 text-slate-500 hover:bg-slate-100 sm:hidden" aria-label="Kembali"><ArrowLeft size={16} /></button>
             <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
@@ -195,10 +201,10 @@ export function FloatingChatDrawer() {
               <p className="truncate text-[11px] text-slate-400">{active.source_name}</p>
             </div>
             <Link href="/chat" title="Buka Webchat penuh" className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#ee4d2d]"><ExternalLink size={15} /></Link>
-            <button type="button" onClick={() => setActive(null)} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Tutup chat"><X size={16} /></button>
+            <button type="button" onClick={() => setActive(null)} className="hidden rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:block" aria-label="Tutup chat"><X size={16} /></button>
           </div>
 
-          <div className="no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50 p-3">
+          <div className="no-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain bg-slate-50 px-3 py-4 sm:space-y-2 sm:py-3">
             {!msgs ? (
               <p className="flex items-center justify-center gap-2 py-12 text-xs text-slate-400"><Loader2 size={14} className="animate-spin" />Memuat pesan…</p>
             ) : !msgs.length ? (
@@ -212,7 +218,7 @@ export function FloatingChatDrawer() {
                 </div>
               ) : (
                 <div key={m.id} className={`flex flex-col ${m.from_me ? "items-end" : "items-start"}`}>
-                  <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${m.from_me ? "rounded-br-sm bg-[#ee4d2d] text-white" : "rounded-bl-sm bg-white text-slate-700 ring-1 ring-slate-200/70"}`}>
+                  <div className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed sm:px-3 sm:text-xs ${m.from_me ? "rounded-br-sm bg-[#ee4d2d] text-white" : "rounded-bl-sm bg-white text-slate-700 ring-1 ring-slate-200/70"}`}>
                     {m.order && <MiniOrderCard o={m.order} fromMe={m.from_me} />}
                     {m.product && <MiniProductCard p={m.product} fromMe={m.from_me} />}
                     {m.video ? (
@@ -238,14 +244,14 @@ export function FloatingChatDrawer() {
           </div>
 
           {err && <p className="border-t border-rose-100 bg-rose-50 px-3 py-1.5 text-[11px] text-rose-700">{err}</p>}
-          <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-center gap-1.5 border-t border-slate-100 bg-white p-2.5">
+          <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-center gap-1.5 border-t border-slate-100 bg-white p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
             {(active.channel === "shopee" || active.channel === "store") && (
               <>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={(e) => sendImage(e.target.files?.[0])} />
                 <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-[#ee4d2d] disabled:opacity-40" title="Kirim gambar"><ImagePlus size={16} /></button>
               </>
             )}
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Balas chat pembeli..." className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#ee4d2d]" />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Balas chat pembeli..." className="h-10 min-w-0 flex-1 rounded-full border border-slate-200 px-4 text-base outline-none focus:border-[#ee4d2d] sm:h-9 sm:rounded-lg sm:px-3 sm:text-xs" />
             <button type="submit" disabled={busy || !draft.trim()} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ee4d2d] text-white hover:bg-[#d73211] disabled:opacity-40" aria-label="Kirim">
               {busy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
             </button>
@@ -263,7 +269,8 @@ export function FloatingChatDrawer() {
             </div>
             <div className="flex items-center gap-2">
               <Link href="/chat" className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline"><ExternalLink size={12} />Webchat</Link>
-              <button type="button" onClick={() => setOpen(false)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Tutup panel chat"><ChevronsRight size={16} /></button>
+              <button type="button" onClick={() => setOpen(false)} className="hidden rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:block" title="Tutup panel chat"><ChevronsRight size={16} /></button>
+              <button type="button" onClick={() => setOpen(false)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 sm:hidden" aria-label="Tutup chat"><X size={20} /></button>
             </div>
           </div>
 

@@ -201,7 +201,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col">
       <header className="app-shell-chrome fixed inset-x-0 top-0 z-40 flex h-14 items-center border-b border-slate-200 bg-white pr-4 text-slate-700">
         <div className={`flex h-full shrink-0 items-center overflow-hidden pl-4 transition-[width,padding] duration-300 ${collapsed ? "lg:w-[68px] lg:justify-center lg:pl-0" : "lg:w-[230px] lg:pl-5"}`}>
-          <Link href="/dashboard" aria-label="Pesanin" className="flex items-center gap-2">
+          <Link href="/dashboard" aria-label="Pesanin — ke beranda" onClick={() => { setMobile(false); window.dispatchEvent(new Event("pesanin:home")); }} className="flex items-center gap-2">
             <span className={collapsed ? "lg:hidden" : ""}><Logo /></span>
             {collapsed && <span className="hidden lg:block"><LogoMark /></span>}
           </Link>
@@ -233,7 +233,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </header>
 
       <aside className={`app-shell-chrome no-scrollbar fixed bottom-0 left-0 top-14 z-30 overflow-y-auto bg-[#FE551B] pb-24 pt-3 transition-[width,transform] duration-300 ease-out
-        ${mobile ? "translate-x-0 shadow-xl" : "-translate-x-full"} lg:translate-x-0 lg:shadow-none ${collapsed ? "w-[68px]" : "w-[230px]"}`}>
+        ${mobile ? "z-50 translate-x-0 shadow-xl" : "-translate-x-full"} lg:translate-x-0 lg:shadow-none ${collapsed ? "w-[68px]" : "w-[230px]"}`}>
         <nav className={`space-y-0.5 text-[13px] transition-[padding] duration-300 ${collapsed ? "px-2.5" : "px-3"}`}>
           {NAV.map((item, i) => {
             const Icon = item.icon;
@@ -292,7 +292,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
-      {mobile && <div className="fixed inset-0 top-16 z-20 bg-slate-900/30 lg:hidden" onClick={() => setMobile(false)} />}
+      {mobile && <div className="fixed inset-0 top-14 z-[45] bg-slate-900/30 lg:hidden" onClick={() => setMobile(false)} />}
 
       <main className={`app-shell flex-1 pt-14 sm:pr-12 transition-[padding] duration-300 ease-out ${collapsed ? "lg:pl-[68px]" : "lg:pl-[230px]"}`}>
         <div className={`mx-auto px-4 py-8 md:px-8 ${wide ? "max-w-none" : "max-w-[1180px]"}`}>
