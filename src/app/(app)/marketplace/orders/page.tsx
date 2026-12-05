@@ -84,7 +84,27 @@ const fmtShort = (s: string) => new Date(s).toLocaleString("id-ID", { day: "2-di
 
 type Booking = { id: number; marketplace_shop_id: number; booking_sn: string; order_sn: string | null; booking_status: string; shipping_carrier: string | null; tracking_number: string | null; booked_at: string | null; items: { name: string; variant: string | null; sku: string | null; item_sku?: string | null; model_sku?: string | null; qty: number; image?: string | null }[] | null; marketplace_shop?: { shop_name: string } };
 type Item = NonNullable<Order["items"]>[number] & { image?: string | null };
-type ListRes = { orders: Paginated<Order>; stats: { total_orders: number }; bookings?: { total: number; data: Booking[] }; couriers?: string[]; attention?: { returns: number; cancel_requests: number } };
+type ShopeeSync = { pending: number; oldest_pending_at: string | null; last_processed_at: string | null; stalled: boolean };
+type ListRes = { orders: Paginated<Order>; stats: { total_orders: number }; bookings?: { total: number; data: Booking[] }; couriers?: string[]; attention?: { returns: number; cancel_requests: number }; shopee_sync?: ShopeeSync };
+/** "baru saja" / "3 menit lalu" / "2 jam lalu". */
+const ago = (iso: string | null) => {
+  if (!iso) return "belum ada";
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  return s < 60 ? "baru saja" : s < 3600 ? `${Math.floor(s / 60)} menit lalu` : s < 86400 ? `${Math.floor(s / 3600)} jam lalu` : `${Math.floor(s / 86400)} hari lalu`;
+};
+/** Under the page title: automatic Shopee updates are flowing, or stuck (then Sinkronkan pesanan is the way out). */
+function SyncFreshness({ s }: { s?: ShopeeSync }) {
+  if (!s) return null;
+  if (s.stalled) {
+    return (
+      <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">
+        <Info size={16} className="mt-0.5 shrink-0" />
+        <span>Update otomatis dari Shopee sedang tertahan (sejak {ago(s.oldest_pending_at)}, {s.pending.toLocaleString("id-ID")} perubahan menunggu). Status pesanan bisa belum sama dengan Seller Centre. Klik <b>Sinkronkan pesanan</b> untuk memperbarui sekarang; admin sudah diberi tahu.</span>
+      </div>
+    );
+  }
+  return <p className="-mt-2 flex items-center gap-1.5 text-xs text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Data Shopee diperbarui otomatis · terakhir {ago(s.last_processed_at)}</p>;
+}
 type ReturnReq = { id: number; order_id?: number | null; return_sn: string; order_sn: string | null; status: string; reason: string | null; text_reason: string | null; refund_amount: number; buyer_username: string | null; tracking_number: string | null; due_at: string | null; requested_at: string | null; items: { name: string; variant: string | null; sku: string | null; qty: number; image?: string | null }[] | null; marketplace_shop?: { shop_name: string } };
 
 /** Return request status in Seller Centre's words: [label, tone]. */
@@ -450,6 +470,7 @@ export default function ShopeeOrders() {
       </PageHead>
 
       {shops && !shops.length && <Panel className="flex items-center gap-3 p-5 text-sm text-slate-600"><Store size={18} />Belum ada toko Shopee terhubung. <Link href="/marketplace/shops" className="font-semibold text-brand-600">Hubungkan toko</Link></Panel>}
+      <SyncFreshness s={listRes?.shopee_sync} />
       {notice && <div className="flex items-start gap-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-800"><Info size={16} className="mt-0.5 shrink-0" />{notice}</div>}
       {printJobId && <PrintJobPanel key={printJobId} id={printJobId} onClose={() => { setPrintJobId(null); rememberPrintJob(null); }} onFinished={() => load(true)} />}
 
