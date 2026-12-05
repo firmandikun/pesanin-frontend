@@ -100,67 +100,40 @@ async function hideProductNames(bytes: Uint8Array, group: AwbLabel[], printSetti
 
 /** Add one formatted AWB document to the merged PDF at the chosen paper size. */
 async function appendAwbPages(merged: PDFDocument, src: PDFDocument, cropBottoms: number[], printSettings: Partial<PrintSettings>): Promise<void> {
+  // Pages are embedded with ONE embedPages call: it copies Shopee's shared logo/barcode images and fonts once for
+  // the whole document. Calling embedPage per page copied them again for every label (a 50-label PDF grew ~45x).
+  const fitted = (targetW: number, targetH: number) => async () => {
+    const srcPages = src.getPages();
+    const boxes = srcPages.map((p, idx) => {
+      const origW = p.getWidth();
+      const origH = p.getHeight();
+      const bot = Math.min(cropBottoms[idx] ?? 0, origH * 0.35);
+      return { left: 0, right: origW, bottom: bot, top: origH };
+    });
+    const embeddedPages = await merged.embedPages(srcPages, boxes);
+    for (const embedded of embeddedPages) {
+      const page = merged.addPage([targetW, targetH]);
+      const scale = Math.min((targetW - 6) / embedded.width, (targetH - 6) / embedded.height);
+      const w = embedded.width * scale;
+      const h = embedded.height * scale;
+      page.drawPage(embedded, { x: (targetW - w) / 2, y: (targetH - h) / 2, width: w, height: h });
+    }
+  };
   if (printSettings.paper_size === "78x100") {
-    const targetW = 221.10; // 78 mm
-    const targetH = 283.46; // 100 mm
-    const srcPages = src.getPages();
-    for (let idx = 0; idx < srcPages.length; idx++) {
-      const srcPage = srcPages[idx];
-      const origW = srcPage.getWidth();
-      const origH = srcPage.getHeight();
-      const bot = Math.min(cropBottoms[idx] ?? 0, origH * 0.35);
-      const embedded = await merged.embedPage(srcPage, { left: 0, right: origW, bottom: bot, top: origH });
-      const page = merged.addPage([targetW, targetH]);
-      const cw = embedded.width;
-      const ch = embedded.height;
-      const scale = Math.min((targetW - 6) / cw, (targetH - 6) / ch);
-      const w = cw * scale;
-      const h = ch * scale;
-      page.drawPage(embedded, {
-        x: (targetW - w) / 2,
-        y: (targetH - h) / 2,
-        width: w,
-        height: h,
-      });
-    }
+    await fitted(221.10, 283.46)(); // 78 x 100 mm
   } else if (printSettings.paper_size === "100x100") {
-    const targetW = 283.46;
-    const targetH = 283.46;
-    const srcPages = src.getPages();
-    for (let idx = 0; idx < srcPages.length; idx++) {
-      const srcPage = srcPages[idx];
-      const origW = srcPage.getWidth();
-      const origH = srcPage.getHeight();
-      const bot = Math.min(cropBottoms[idx] ?? 0, origH * 0.35);
-      const embedded = await merged.embedPage(srcPage, { left: 0, right: origW, bottom: bot, top: origH });
-      const page = merged.addPage([targetW, targetH]);
-      const cw = embedded.width;
-      const ch = embedded.height;
-      const scale = Math.min((targetW - 6) / cw, (targetH - 6) / ch);
-      const w = cw * scale;
-      const h = ch * scale;
-      page.drawPage(embedded, {
-        x: (targetW - w) / 2,
-        y: (targetH - h) / 2,
-        width: w,
-        height: h,
-      });
-    }
+    await fitted(283.46, 283.46)();
   } else if (printSettings.paper_size === "a4") {
     const targetW = 595.28;
     const targetH = 841.89;
-    for (const srcPage of src.getPages()) {
-      const embedded = await merged.embedPage(srcPage);
+    const srcPages = src.getPages();
+    const embeddedPages = await merged.embedPages(srcPages);
+    embeddedPages.forEach((embedded, idx) => {
       const page = merged.addPage([targetW, targetH]);
-      const origW = srcPage.getWidth();
-      const origH = srcPage.getHeight();
-      page.drawPage(embedded, {
-        x: 42,
-        y: targetH - origH - 42,
-        width: origW,
-        height: origH,
-      });
-    }
+      const origW = srcPages[idx].getWidth();
+      const origH = srcPages[idx].getHeight();
+      page.drawPage(embedded, { x: 42, y: targetH - origH - 42, width: origW, height: origH });
+    });
   } else {
     // Default 100x150 mm
     const pages = await merged.copyPages(src, src.getPageIndices());
