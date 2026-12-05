@@ -1,6 +1,6 @@
 "use client";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronRight, ExternalLink, HelpCircle, Layers, Loader2, Megaphone, Pause, Pencil, Play, Plus, RefreshCcw, Search, ShieldCheck, Wallet } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, HelpCircle, Layers, Loader2, Megaphone, Pause, Pencil, Play, Plus, RefreshCcw, Search, ShieldCheck, Store, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateRange, useDefaultRange } from "@/components/molecules/DateRange";
@@ -67,6 +67,8 @@ type TableRow = Metrics & {
   /** shopee_ad_campaigns.id: target of /marketplace/ads/guard/{id} (pause, resume, modal harian). */
   id: number;
   key: string;
+  /** Toko pemilik iklan (sellers often run several shops; "Semua Toko" mixes them). */
+  shopName: string | null;
   kind: "manual" | "group" | "auto";
   title: string;
   subtitle: string;
@@ -265,6 +267,8 @@ export default function ShopeeAds() {
     }
   };
 
+  const shopNames = useMemo<Record<number, string>>(() => Object.fromEntries(shops.map((s) => [s.id, s.shop_name])), [shops]);
+
   // Build unified rows from campaigns so Individual, Group, and Auto ads all appear with zero dropped campaigns!
   const tableRows = useMemo<TableRow[]>(() => {
     if (!d) return [];
@@ -287,6 +291,7 @@ export default function ShopeeAds() {
       return {
         id: c.id,
         key: `camp-${c.id}`,
+        shopName: c.marketplace_shop_id ? shopNames[c.marketplace_shop_id] ?? null : null,
         kind,
         title,
         subtitle,
@@ -305,7 +310,7 @@ export default function ShopeeAds() {
         items_sold: c.items_sold,
       };
     });
-  }, [d]);
+  }, [d, shopNames]);
 
   const filteredRows = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -315,6 +320,7 @@ export default function ShopeeAds() {
       if (
         term &&
         !r.title.toLowerCase().includes(term) &&
+        !(r.shopName ?? "").toLowerCase().includes(term) &&
         !r.childrenItems.some((i) => i.name.toLowerCase().includes(term) || String(i.item_id).includes(term))
       ) {
         return false;
@@ -599,6 +605,7 @@ export default function ShopeeAds() {
             {mainTab === "auto" ? (
               <AutoProductAdsView
                 campaigns={autoCampaigns}
+                shopNames={shopNames}
                 q={q}
                 onSearch={setQ}
                 onSync={sync}
@@ -821,6 +828,12 @@ export default function ShopeeAds() {
                                     >
                                       {r.subtitle}
                                     </span>
+                                    {r.shopName && (
+                                      <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700" title="Toko pemilik iklan">
+                                        <Store size={10} />
+                                        {r.shopName}
+                                      </span>
+                                    )}
                                     {isGroupOrAuto && (
                                       <button
                                         onClick={() => (r.kind === "auto" ? setMainTab("auto") : toggleExpand(r.key))}
@@ -1082,12 +1095,14 @@ export default function ShopeeAds() {
  */
 function AutoProductAdsView({
   campaigns,
+  shopNames,
   q,
   onSearch,
   onSync,
   busy,
 }: {
   campaigns: Campaign[];
+  shopNames: Record<number, string>;
   q: string;
   onSearch: (v: string) => void;
   onSync: () => void;
@@ -1132,7 +1147,15 @@ function AutoProductAdsView({
             {/* Top Card: Iklan Produk Otomatis Summary */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3.5">
-                <h3 className="text-base font-bold text-slate-800">{c.name || "Iklan Produk Otomatis"}</h3>
+                <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-800">
+                  {c.name || "Iklan Produk Otomatis"}
+                  {c.marketplace_shop_id && shopNames[c.marketplace_shop_id] && (
+                    <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700" title="Toko pemilik iklan">
+                      <Store size={12} />
+                      {shopNames[c.marketplace_shop_id]}
+                    </span>
+                  )}
+                </h3>
                 <div className="flex items-center gap-3 text-xs">
                   <span className={`inline-flex items-center gap-1.5 font-semibold ${st.badge}`}>
                     <span className={`h-2 w-2 rounded-full ${st.dot}`} />
