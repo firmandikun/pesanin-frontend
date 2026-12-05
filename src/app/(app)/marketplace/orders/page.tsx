@@ -407,12 +407,26 @@ export default function ShopeeOrders() {
   async function sync() {
     const targets = (shopId ? shopList.filter((s) => String(s.id) === shopId) : shopList).filter((s) => !s.is_demo);
     if (!targets.length) return;
-    setBusy("sync"); setNotice("");
-    try {
-      const results = await runLimited(targets, 3, (s) => api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "orders" } }));
-      setNotice(`Sinkron selesai: ${results.reduce((n, r) => n + (r.result?.orders ?? 0), 0)} pesanan diperbarui dari ${targets.length} toko.`);
-      load(true);
-    } catch (e) { setNotice(e instanceof ApiError ? e.message : "Sinkron gagal"); } finally { setBusy(""); }
+    setBusy("sync"); setNotice(`Menyinkronkan ${targets.length} toko…`);
+    // One shop failing (expired token, Shopee error, timeout) must not hide the others' updates: each shop is
+    // synced on its own, the list is always reloaded, and failed shops are named.
+    let done = 0;
+    const results = await runLimited(targets, 3, async (s) => {
+      try {
+        return { shop: s, orders: ((await api<{ result?: { orders?: number } }>(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "orders" } })).result?.orders ?? 0) };
+      } catch (e) {
+        return { shop: s, error: e instanceof ApiError ? e.message : "tidak bisa dihubungi" };
+      } finally {
+        done++;
+        if (done < targets.length) setNotice(`Menyinkronkan toko… ${done}/${targets.length}`);
+      }
+    });
+    const failed = results.filter((r) => "error" in r);
+    const updated = results.reduce((n, r) => n + ("orders" in r ? r.orders ?? 0 : 0), 0);
+    setNotice(`Sinkron selesai: ${updated} pesanan diperbarui dari ${targets.length - failed.length} toko.`
+      + (failed.length ? ` Gagal di ${failed.length} toko: ${failed.map((r) => `${r.shop.shop_name} (${"error" in r ? r.error : ""})`).join("; ")}.` : ""));
+    setBusy("");
+    load(true);
   }
   // Seller Centre's Dikirim tab has no "Semua" type: it opens on Pesanan.
   const pickTab = (k: string) => { setTab(k); setSub("perlu_kirim"); setKind(k === "shipping" ? "order" : ""); setStock(""); setDoneScope("today"); setRetTab("returns"); setCancelSub(""); setPage(1); };
