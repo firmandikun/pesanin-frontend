@@ -8,6 +8,7 @@ import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { AdsAiPanel } from "@/components/organisms/features/marketplace/AdsAiPanel";
 import { AdsGuardPanel } from "@/components/organisms/features/marketplace/AdsGuardPanel";
 import { Select } from "@/components/atoms/Select";
+import { askConfirm } from "@/components/molecules/Dialogs";
 import { api, ApiError, rupiah, runLimited } from "@/lib/api";
 
 type Metrics = { expense: number; gmv: number; clicks: number; orders: number; impressions: number; items_sold?: number };
@@ -247,7 +248,13 @@ export default function ShopeeAds() {
    * Shopee limits changes per ad per day and allows only one budget cut a day: its refusal is shown as is.
    */
   const adAct = async (r: TableRow, action: "pause" | "resume" | "change_budget", budget?: number) => {
-    if (action === "pause" && !window.confirm(`Jeda iklan "${r.title}"?\n\nIklan berhenti tayang sampai dilanjutkan lagi. Shopee membatasi jumlah perubahan per iklan per hari.`)) return;
+    if (
+      action === "pause" &&
+      !(await askConfirm(
+        `Iklan "${r.title}"${r.shopName ? ` (${r.shopName})` : ""} akan berhenti tayang di Shopee sampai kamu lanjutkan lagi. Shopee membatasi jumlah perubahan per iklan per hari.`,
+        { title: "Jeda iklan?", confirmLabel: "Jeda iklan", danger: true },
+      ))
+    ) return;
     setAdBusy(`${action === "change_budget" ? "budget" : "status"}:${r.key}`);
     setMsg("");
     try {
