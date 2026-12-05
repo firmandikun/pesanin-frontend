@@ -549,17 +549,20 @@ function Publish() {
       ...(schedule && publishAt ? { publish_at: publishAt } : {}),
     };
     const outcome: Record<number, Result> = { ...results };
-    for (const id of targets) {
+    // 3 toko sekaligus. publish-v2 dilayani service Go (menunggu Shopee di luar PHP); tanpa rute Go, Laravel yang melayani.
+    const one = async (id: number) => {
       setResults((r) => ({ ...r, [id]: { state: "run" } }));
       try {
-        const r = await api<Live>(`/marketplace/publish/${id}`, { method: "POST", json: body });
+        const r = await api<Live>(`/marketplace/publish-v2/${id}`, { method: "POST", json: body });
         outcome[id] = { state: "ok", ...r };
       } catch (e) {
         outcome[id] = { state: "fail", message: e instanceof ApiError ? e.message : "Gagal" };
         if (/ukuran paket|parcel size|package size/i.test(outcome[id].message ?? "")) setDimsNeeded(true);
       }
       setResults((x) => ({ ...x, [id]: outcome[id] }));
-    }
+    };
+    const queue = [...targets];
+    await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => { while (queue.length) await one(queue.shift()!); }));
     setRunning(false);
     // All selected shops done → success modal (failures stay on the page so they can be retried).
     if (picked.every((id) => outcome[id]?.state === "ok")) {
