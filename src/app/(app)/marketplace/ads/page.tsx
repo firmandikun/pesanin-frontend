@@ -1,6 +1,6 @@
 "use client";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronRight, ExternalLink, HelpCircle, Layers, Loader2, Megaphone, Plus, RefreshCcw, Search, ShieldCheck, Wallet } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, HelpCircle, Layers, Loader2, Megaphone, Pause, Pencil, Play, Plus, RefreshCcw, Search, ShieldCheck, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateRange, useDefaultRange } from "@/components/molecules/DateRange";
@@ -64,6 +64,8 @@ type Shop = { id: number; shop_name: string; status: string; is_demo: boolean };
 
 /** Unified row for the "Iklan Individual & Grup Iklan" table so Individual, Group, and Auto ads all appear. */
 type TableRow = Metrics & {
+  /** shopee_ad_campaigns.id: target of /marketplace/ads/guard/{id} (pause, resume, modal harian). */
+  id: number;
   key: string;
   kind: "manual" | "group" | "auto";
   title: string;
@@ -163,6 +165,9 @@ export default function ShopeeAds() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  /** Row being changed in Shopee ("pause:camp-1", "budget:camp-1") and the open Modal Harian editor. */
+  const [adBusy, setAdBusy] = useState("");
+  const [budgetEdit, setBudgetEdit] = useState<{ key: string; value: string; unlimited: boolean } | null>(null);
   const syncId = useRef(0);
 
   const { data: shops = [] } = useQuery({
@@ -235,6 +240,31 @@ export default function ShopeeAds() {
     }
   };
 
+  /**
+   * Pause / resume an ad or set its Modal Harian, straight in Shopee (same endpoint as Penjaga Iklan).
+   * Shopee limits changes per ad per day and allows only one budget cut a day: its refusal is shown as is.
+   */
+  const adAct = async (r: TableRow, action: "pause" | "resume" | "change_budget", budget?: number) => {
+    if (action === "pause" && !window.confirm(`Jeda iklan "${r.title}"?\n\nIklan berhenti tayang sampai dilanjutkan lagi. Shopee membatasi jumlah perubahan per iklan per hari.`)) return;
+    setAdBusy(`${action === "change_budget" ? "budget" : "status"}:${r.key}`);
+    setMsg("");
+    try {
+      await api(`/marketplace/ads/guard/${r.id}`, { method: "POST", json: action === "change_budget" ? { action, budget } : { action } });
+      setMsg(
+        action === "pause" ? `Iklan "${r.title}" dijeda di Shopee.`
+          : action === "resume" ? `Iklan "${r.title}" dilanjutkan di Shopee.`
+            : `Modal harian "${r.title}" diubah jadi ${budget ? `${rupiah(budget)}/hari` : "tak terbatas"} di Shopee.`,
+      );
+      setBudgetEdit(null);
+      await load();
+      setGuardKey((k) => k + 1);
+    } catch (e) {
+      setMsg(e instanceof ApiError ? e.message : "Shopee belum bisa mengubah iklan ini. Coba lagi.");
+    } finally {
+      setAdBusy("");
+    }
+  };
+
   // Build unified rows from campaigns so Individual, Group, and Auto ads all appear with zero dropped campaigns!
   const tableRows = useMemo<TableRow[]>(() => {
     if (!d) return [];
@@ -255,6 +285,7 @@ export default function ShopeeAds() {
       const productCount = c.auto_product_count ?? childrenItems.length;
       const subtitle = adKindLabel(kind, c.ad_type, c.bidding_method);
       return {
+        id: c.id,
         key: `camp-${c.id}`,
         kind,
         title,
@@ -810,6 +841,19 @@ export default function ShopeeAds() {
                                       <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
                                       {st.label}
                                     </span>
+                                    {r.kind !== "auto" && (r.status === "ongoing" || r.status === "paused") && (
+                                      <button
+                                        onClick={() => adAct(r, r.status === "ongoing" ? "pause" : "resume")}
+                                        disabled={!!adBusy}
+                                        title={r.status === "ongoing" ? "Jeda iklan ini di Shopee" : "Lanjutkan iklan ini di Shopee"}
+                                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold disabled:opacity-50 ${
+                                          r.status === "ongoing" ? "border-amber-300 text-amber-700 hover:bg-amber-50" : "border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                                        }`}
+                                      >
+                                        {adBusy === `status:${r.key}` ? <Loader2 size={10} className="animate-spin" /> : r.status === "ongoing" ? <Pause size={10} /> : <Play size={10} />}
+                                        {r.status === "ongoing" ? "Jeda" : "Lanjutkan"}
+                                      </button>
+                                    )}
                                     <span className="inline-flex items-center gap-0.5 rounded border border-teal-500/40 bg-teal-50/60 px-1.5 py-0.5 text-[10px] font-medium text-teal-700">
                                       <ShieldCheck size={11} /> Proteksi ROAS
                                     </span>
@@ -820,10 +864,55 @@ export default function ShopeeAds() {
 
                             {/* Modal */}
                             <td className="px-3 py-3.5 whitespace-nowrap text-slate-700">
-                              <p className="font-medium">
-                                {r.budget && r.budget > 0 ? rupiah(r.budget) : "Tak Terbatas"}
-                              </p>
-                              <p className="text-[11px] text-slate-400">Modal Harian</p>
+                              {budgetEdit?.key === r.key ? (
+                                <div className="w-44 space-y-1.5">
+                                  <div className="flex items-center rounded-md border border-slate-300 bg-white focus-within:border-brand-500">
+                                    <span className="pl-2 text-xs text-slate-400">Rp</span>
+                                    <input
+                                      autoFocus
+                                      inputMode="numeric"
+                                      disabled={budgetEdit.unlimited}
+                                      value={budgetEdit.unlimited ? "" : budgetEdit.value}
+                                      onChange={(e) => setBudgetEdit({ ...budgetEdit, value: e.target.value.replace(/\D/g, "") })}
+                                      placeholder="25000"
+                                      className="w-full bg-transparent px-1.5 py-1 text-sm outline-none disabled:text-slate-300"
+                                    />
+                                    <span className="pr-2 text-[10px] text-slate-400">/hari</span>
+                                  </div>
+                                  <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                                    <input type="checkbox" checked={budgetEdit.unlimited} onChange={(e) => setBudgetEdit({ ...budgetEdit, unlimited: e.target.checked })} />
+                                    Tak terbatas
+                                  </label>
+                                  <div className="flex gap-1.5">
+                                    <button
+                                      disabled={!!adBusy || (!budgetEdit.unlimited && Number(budgetEdit.value) < 25000)}
+                                      onClick={() => adAct(r, "change_budget", budgetEdit.unlimited ? 0 : Number(budgetEdit.value))}
+                                      className="inline-flex items-center gap-1 rounded bg-brand-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+                                    >
+                                      {adBusy === `budget:${r.key}` && <Loader2 size={11} className="animate-spin" />}Simpan
+                                    </button>
+                                    <button onClick={() => setBudgetEdit(null)} className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50">Batal</button>
+                                  </div>
+                                  <p className="whitespace-normal text-[10px] leading-snug text-slate-400">Min. Rp25.000. Shopee hanya mengizinkan 1× penurunan modal per hari.</p>
+                                </div>
+                              ) : (
+                                <>
+                                  <p className="flex items-center gap-1 font-medium">
+                                    {r.budget && r.budget > 0 ? rupiah(r.budget) : "Tak Terbatas"}
+                                    {r.kind !== "auto" && (
+                                      <button
+                                        onClick={() => setBudgetEdit({ key: r.key, value: r.budget && r.budget > 0 ? String(r.budget) : "", unlimited: !(r.budget && r.budget > 0) })}
+                                        disabled={!!adBusy}
+                                        title="Ubah modal harian di Shopee"
+                                        className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-brand-600 disabled:opacity-50"
+                                      >
+                                        <Pencil size={12} />
+                                      </button>
+                                    )}
+                                  </p>
+                                  <p className="text-[11px] text-slate-400">{r.kind === "auto" ? "Atur di Seller Centre" : "Modal Harian"}</p>
+                                </>
+                              )}
                             </td>
 
                             {/* Target ROAS */}
