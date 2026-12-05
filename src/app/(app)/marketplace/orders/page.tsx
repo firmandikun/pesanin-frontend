@@ -178,6 +178,7 @@ export default function ShopeeOrders() {
   const [selected, setSelected] = useState<number[]>([]);
   const [selectedBk, setSelectedBk] = useState<number[]>([]);
   const [notice, setNotice] = useState("");
+  const [syncing, setSyncing] = useState(false);
   const [busy, setBusy] = useState("");
   // Background print in progress / finished: from the notification link (?print_job=) or the last one started here.
   const [printJobId, setPrintJobId] = useState<number | null>(null);
@@ -424,28 +425,54 @@ export default function ShopeeOrders() {
       setNotice(total ? `${ready} dari ${total} resi sudah terbit${ready < total ? ". Sisanya belum diterbitkan Shopee, coba lagi beberapa menit lagi." : "."}` : "Semua pesanan yang sudah diatur pengirimannya sudah punya resi.");
     } catch (e) { setNotice(e instanceof ApiError ? e.message : "Gagal mengecek resi"); } finally { setBusy(""); load(true); }
   }
+  /**
+   * "Sinkronkan pesanan": each shop's sync is queued on the server (it can take tens of seconds per shop), then
+   * this polls its status. Nothing here blocks the other buttons, and one failing shop doesn't hide the others.
+   */
   async function sync() {
     const targets = (shopId ? shopList.filter((s) => String(s.id) === shopId) : shopList).filter((s) => !s.is_demo);
-    if (!targets.length) return;
-    setBusy("sync"); setNotice(`Menyinkronkan ${targets.length} toko…`);
-    // One shop failing (expired token, Shopee error, timeout) must not hide the others' updates: each shop is
-    // synced on its own, the list is always reloaded, and failed shops are named.
-    let done = 0;
-    const results = await runLimited(targets, 3, async (s) => {
+    if (!targets.length || syncing) return;
+    setSyncing(true); setNotice(`Memulai sinkron ${targets.length} toko…`);
+    type SyncState = { status: "queued" | "running" | "done" | "failed"; orders?: number; error?: string } | null;
+    const failed: { name: string; error: string }[] = [];
+    const started: typeof targets = [];
+    await runLimited(targets, 6, async (s) => {
       try {
-        return { shop: s, orders: ((await api<{ result?: { orders?: number } }>(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "orders" } })).result?.orders ?? 0) };
+        await api(`/marketplace/shops/${s.id}/sync`, { method: "POST", json: { what: "orders", background: true } });
+        started.push(s);
       } catch (e) {
-        return { shop: s, error: e instanceof ApiError ? e.message : "tidak bisa dihubungi" };
-      } finally {
-        done++;
-        if (done < targets.length) setNotice(`Menyinkronkan toko… ${done}/${targets.length}`);
+        failed.push({ name: s.shop_name, error: e instanceof ApiError ? e.message : "tidak bisa dihubungi" });
       }
     });
-    const failed = results.filter((r) => "error" in r);
-    const updated = results.reduce((n, r) => n + ("orders" in r ? r.orders ?? 0 : 0), 0);
-    setNotice(`Sinkron selesai: ${updated} pesanan diperbarui dari ${targets.length - failed.length} toko.`
-      + (failed.length ? ` Gagal di ${failed.length} toko: ${failed.map((r) => `${r.shop.shop_name} (${"error" in r ? r.error : ""})`).join("; ")}.` : ""));
-    setBusy("");
+    const states: Record<number, SyncState> = {};
+    const isDone = (st: SyncState) => st?.status === "done" || st?.status === "failed";
+    const deadline = Date.now() + 15 * 60_000;
+    let reloadedAt = 0;
+    while (started.length && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try {
+        const r = await api<{ shops: Record<string, SyncState> }>(`/marketplace/shops/sync-status?ids=${started.map((s) => s.id).join(",")}`);
+        started.forEach((s) => { states[s.id] = r.shops[s.id] ?? null; });
+      } catch { continue; }
+      const finished = started.filter((s) => isDone(states[s.id])).length;
+      if (finished === started.length) break;
+      setNotice(`Menyinkronkan di latar belakang… ${finished}/${started.length} toko selesai. Halaman lain tetap bisa dipakai.`);
+      // Show shops that are already done without waiting for the slowest one.
+      if (finished > reloadedAt) { reloadedAt = finished; load(true); }
+    }
+    let updated = 0;
+    let ok = 0;
+    let unfinished = 0;
+    started.forEach((s) => {
+      const st = states[s.id];
+      if (st?.status === "done") { ok++; updated += st.orders ?? 0; }
+      else if (st?.status === "failed") failed.push({ name: s.shop_name, error: st.error ?? "gagal" });
+      else unfinished++;
+    });
+    setNotice(`Sinkron selesai: ${updated} pesanan diperbarui dari ${ok} toko.`
+      + (unfinished ? ` ${unfinished} toko masih berjalan di latar belakang.` : "")
+      + (failed.length ? ` Gagal di ${failed.length} toko: ${failed.map((f) => `${f.name} (${f.error})`).join("; ")}.` : ""));
+    setSyncing(false);
     load(true);
   }
   // Seller Centre's Dikirim tab has no "Semua" type: it opens on Pesanan.
@@ -464,8 +491,8 @@ export default function ShopeeOrders() {
             {shopList.map((s) => <option key={s.id} value={s.id}>{s.shop_name}</option>)}
           </Select>
         )}
-        <button onClick={sync} disabled={!!busy || !shopList.length} className="flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
-          {busy === "sync" ? <Loader2 size={16} className="animate-spin" /> : <RefreshCcw size={16} />}Sinkronkan pesanan
+        <button onClick={sync} disabled={syncing || !shopList.length} className="flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
+          {syncing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCcw size={16} />}{syncing ? "Menyinkronkan…" : "Sinkronkan pesanan"}
         </button>
       </PageHead>
 
