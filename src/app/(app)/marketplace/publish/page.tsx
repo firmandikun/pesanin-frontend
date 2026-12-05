@@ -66,6 +66,8 @@ const combos = (tiers: Tier[]): number[][] =>
 const PENDING = "pending:";
 const isPending = (id?: string | null) => !!id && id.startsWith(PENDING);
 const pendingImg = (url: string): Img => ({ id: PENDING + url, url, name: url.split("/").pop() || "foto" });
+/** Video dari perangkat: disimpan di server (publish-videos/…), lalu diunggah ke Shopee per toko saat diterbitkan. */
+const STORED = "stored:";
 
 /** Pekerjaan lama (foto/video ke Shopee, Deskripsi AI) jalan di antrean server; halaman menunggu hasilnya. */
 type Job<T> = { id: string; status: "queued" | "running" | "done" | "failed"; progress?: [number, number]; result?: T; error?: string };
@@ -192,11 +194,13 @@ function Publish() {
       if (f) {
         // Foto form kosong (mis. disimpan sebelum foto selesai dimuat) → pakai foto koleksi.
         setImages(f.images?.length ? f.images : (c.images ?? []).slice(0, 9).map(pendingImg));
-        if (!f.video && m?.video) { setVideo({ video_upload_id: PENDING + m.video, name: "video-sumber.mp4", size: 0 }); setVideoPreview(m.video); }
+        // video_upload_id lama hanya berlaku di satu toko (dan bisa kedaluwarsa) → pakai lagi link sumbernya kalau ada.
+        const fv = f.video && !isPending(f.video.video_upload_id) && m?.video ? null : f.video;
+        if (!fv && m?.video) { setVideo({ video_upload_id: PENDING + m.video, name: "video-sumber.mp4", size: 0 }); setVideoPreview(m.video); }
         setGtin(f.gtin ?? ""); setNoGtin(f.noGtin ?? true);
         setDims(f.dims ?? { length: "", width: "", height: "" }); setDangerous(!!f.dangerous); setOffChannels(f.offChannels ?? []);
         setPreOrder(!!f.preOrder); setCondition(f.condition ?? "NEW"); setWholesale(f.wholesale ?? []); setMaxPurchase(f.maxPurchase ?? 0); setMinPurchase(f.minPurchase ?? 1);
-        if (f.video) { setVideo(f.video); if (f.videoPreview) setVideoPreview(f.videoPreview); }
+        if (fv) { setVideo(fv); if (f.videoPreview) setVideoPreview(f.videoPreview); }
         const srcOpt = (m?.tiers?.[0]?.images ?? []) as (string | null)[];
         setTiers((f.tiers ?? []).map((t, j) => (j === 0 && !t.option_images?.some(Boolean) && srcOpt.some(Boolean) ? { ...t, option_images: t.options.map((_, k) => (srcOpt[k] ? pendingImg(srcOpt[k]!) : null)) } : t)));
         setModels(f.tiers?.length ? f.models ?? [] : []);
@@ -344,13 +348,11 @@ function Publish() {
     if (!file) return;
     if (file.size > 30 * 1024 * 1024) { setVideoError("Ukuran video maksimal 30 MB."); return; }
     const fd = new FormData(); fd.append("file", file);
-    const targetShopId = picked[0] ?? shops?.[0]?.id;
-    if (targetShopId) fd.append("shop_id", String(targetShopId));
     setUploadingVideo(true); setVideoError(""); setErr("");
     try {
-      const result = await api<VideoUpload>("/marketplace/publish/video", { method: "POST", body: fd });
+      const result = await api<{ stored: string; name: string; size: number }>("/marketplace/publish/video", { method: "POST", body: fd });
       if (videoPreview) URL.revokeObjectURL(videoPreview);
-      setVideoPreview(URL.createObjectURL(file)); setVideo(result);
+      setVideoPreview(URL.createObjectURL(file)); setVideo({ video_upload_id: PENDING + STORED + result.stored, name: result.name, size: result.size });
     } catch (e) { setVideoError(e instanceof ApiError ? e.message : "Upload video gagal"); }
     finally { setUploadingVideo(false); }
   };
@@ -513,7 +515,10 @@ function Publish() {
     if (!targets.length) return;
     setRunning(true); setErr("");
     // Foto/video dari Kotak Koleksi → unggah ke Shopee sekarang (sekali; hasilnya disimpan di form).
-    let imgs = images, tierList = tiers, vid = video;
+    let imgs = images, tierList = tiers;
+    // Video Shopee terikat ke toko: setiap toko mengunggah videonya sendiri (di bawah, per toko), jangan pakai ID toko lain.
+    const vidSrc = video && isPending(video.video_upload_id) ? video.video_upload_id.slice(PENDING.length) : null;
+    if (video && !vidSrc) { setErr("Video ini dari unggahan lama dan sudah tidak berlaku di Shopee. Hapus lalu tambahkan ulang videonya."); go("info"); return; }
     try {
       const up = async (urls: string[]) => {
         const out: Img[] = [];
@@ -527,10 +532,6 @@ function Publish() {
         const got = await up(optPend.map((o) => o.url)); let k = 0;
         tierList = tierList.map((t) => ({ ...t, option_images: t.option_images?.map((o) => (o && isPending(o.id) ? got[k++] : o)) })); setTiers(tierList);
       }
-      if (vid && isPending(vid.video_upload_id)) {
-        setMediaStep("Mengunggah video ke Shopee…");
-        vid = await runJob<VideoUpload>("video", { url: vid.video_upload_id.slice(PENDING.length), shop_id: targets[0] }); setVideo(vid);
-      }
     } catch (e) {
       setErr(e instanceof ApiError ? `Upload media ke Shopee gagal: ${e.message}` : "Upload media ke Shopee gagal"); setRunning(false); setMediaStep(""); return;
     }
@@ -539,7 +540,7 @@ function Publish() {
     const body = {
       product_id: productId ? Number(productId) : null, name: name.trim(), description: desc.trim(), category_id: cat!.id,
       brand_id: brandId, brand_name: (brandId && info?.brands.list.find((b) => b.id === brandId)?.name) || "NoBrand",
-      price: hasVariants ? basePrice : price, stock: hasVariants ? totalStock : stock, cost_price: !hasVariants && costPrice > 0 ? costPrice : null, sku: sku || null, weight, image_ids: imgs.map((i) => i.id), video_upload_id: vid?.video_upload_id ?? null,
+      price: hasVariants ? basePrice : price, stock: hasVariants ? totalStock : stock, cost_price: !hasVariants && costPrice > 0 ? costPrice : null, sku: sku || null, weight, image_ids: imgs.map((i) => i.id),
       ...(dims.length && dims.width && dims.height ? { length: +dims.length, width: +dims.width, height: +dims.height } : {}),
       attributes: Object.entries(answers).map(([id, a]) => ({ id: +id, value_ids: a.value_ids, text: a.text, unit: a.unit || null })),
       ...(hasVariants ? { tiers: toLive(tierList), models: models.map((m) => ({ index: m.index, price: m.price, stock: m.stock, cost_price: m.cost_price && m.cost_price > 0 ? m.cost_price : null, sku: m.sku || null })) } : {}),
@@ -553,7 +554,15 @@ function Publish() {
     const one = async (id: number) => {
       setResults((r) => ({ ...r, [id]: { state: "run" } }));
       try {
-        const r = await api<Live>(`/marketplace/publish-v2/${id}`, { method: "POST", json: body });
+        let video_upload_id: string | null = null;
+        if (vidSrc) {
+          try {
+            video_upload_id = (vidSrc.startsWith(STORED)
+              ? await api<VideoUpload>("/marketplace/publish/video", { method: "POST", json: { stored: vidSrc.slice(STORED.length), shop_id: id } })
+              : await runJob<VideoUpload>("video", { url: vidSrc, shop_id: id })).video_upload_id;
+          } catch (e) { throw new ApiError(422, `Upload video ke Shopee gagal: ${e instanceof ApiError ? e.message : "coba lagi"}`); }
+        }
+        const r = await api<Live>(`/marketplace/publish-v2/${id}`, { method: "POST", json: { ...body, video_upload_id } });
         outcome[id] = { state: "ok", ...r };
       } catch (e) {
         outcome[id] = { state: "fail", message: e instanceof ApiError ? e.message : "Gagal" };
@@ -747,7 +756,7 @@ function Publish() {
                     <div className="group relative overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
                       {videoPreview ? <video src={videoPreview} className="aspect-video w-full object-cover" controls preload="metadata" /> : <div className="grid aspect-video place-items-center text-white"><Film size={28} /></div>}
                       <button type="button" onClick={() => { if (videoPreview) URL.revokeObjectURL(videoPreview); setVideoPreview(""); setVideo(null); }} className="absolute right-2 top-2 rounded-md bg-white/90 p-1.5 text-rose-600 shadow" aria-label="Hapus video"><Trash2 size={14} /></button>
-                      <div className="bg-white px-2.5 py-2"><p className="truncate text-xs font-medium text-slate-700">{video.name}</p>{isPending(video.video_upload_id) ? <p className="mt-0.5 text-[11px] text-slate-500">Video sumber · diunggah ke Shopee saat diterbitkan</p> : <p className="mt-0.5 flex items-center gap-1 text-[11px] text-emerald-600"><CheckCircle2 size={12} />Upload selesai · diproses Shopee</p>}</div>
+                      <div className="bg-white px-2.5 py-2"><p className="truncate text-xs font-medium text-slate-700">{video.name}</p>{isPending(video.video_upload_id) ? <p className="mt-0.5 flex items-center gap-1 text-[11px] text-emerald-600"><CheckCircle2 size={12} />Siap · diunggah ke Shopee tiap toko saat diterbitkan</p> : <p className="mt-0.5 text-[11px] text-rose-600">Video lama · hapus lalu tambahkan ulang</p>}</div>
                     </div>
                   ) : (
                     <label className={`flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-4 text-center transition hover:border-[#ee4d2d] hover:bg-orange-50 ${uploadingVideo ? "pointer-events-none opacity-70" : ""}`}>
