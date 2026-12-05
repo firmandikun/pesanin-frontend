@@ -115,6 +115,7 @@ function Publish() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState("");
   const [mediaStep, setMediaStep] = useState("");
+  const [aiDraft, setAiDraft] = useState(""); // hasil Deskripsi AI menunggu konfirmasi ganti
   const [dimsNeeded, setDimsNeeded] = useState(false); // Shopee menolak tanpa ukuran paket
 
   // Kategori, GTIN & Spesifikasi
@@ -474,7 +475,7 @@ function Publish() {
     try {
       const specs = (info?.attributes ?? []).map((a) => { const v = answers[a.id]; if (!v) return ""; const names = a.values.filter((x) => v.value_ids?.includes(x.id)).map((x) => x.name); const val = [...names, v.text].filter(Boolean).join(", "); return val ? `${a.name}: ${val}${v.unit ? " " + v.unit : ""}` : ""; }).filter(Boolean).join("; ");
       const r = await runJob<{ description: string }>("ai", { name, description: desc, category: cat?.path ?? "", specs, variants: liveTiers.map((t) => `${t.name}: ${t.options.join(", ")}`).join("; ") });
-      if (!desc.trim() || confirm("Ganti deskripsi sekarang dengan hasil Deskripsi AI?")) setDesc(r.description);
+      if (!desc.trim()) setDesc(r.description); else setAiDraft(r.description);
     } catch (e) { setAiErr(e instanceof ApiError ? e.message : "Deskripsi AI gagal"); } finally { setAiBusy(false); }
   };
 
@@ -801,6 +802,19 @@ function Publish() {
                       <button type="button" onClick={aiDescribe} disabled={aiBusy || name.trim().length < 3} className="flex h-9 items-center gap-2 rounded-lg border border-[#ee4d2d] bg-white px-4 text-sm font-semibold text-[#ee4d2d] disabled:opacity-50">{aiBusy && <Loader2 size={14} className="animate-spin" />}{aiBusy ? "Sedang menulis…" : "Deskripsi AI"}</button>
                     </div>
                     {aiErr && <p className="mt-2 text-xs text-rose-600">{aiErr}</p>}
+                    {aiDraft && (
+                      <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-900/40 p-4" onClick={() => setAiDraft("")}>
+                        <div className="w-full max-w-2xl rounded-xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                          <p className="text-base font-bold text-navy">Ganti deskripsi dengan hasil Deskripsi AI?</p>
+                          <p className="mt-1 text-xs text-slate-500">Deskripsi sekarang akan diganti. Periksa dulu hasilnya.</p>
+                          <div className="mt-3 max-h-80 overflow-y-auto whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{aiDraft}</div>
+                          <div className="mt-4 flex justify-end gap-2">
+                            <button type="button" onClick={() => setAiDraft("")} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600">Batal</button>
+                            <button type="button" onClick={() => { setDesc(aiDraft); setAiDraft(""); }} className="h-10 rounded-lg bg-[#ee4d2d] px-4 text-sm font-semibold text-white">Ganti Deskripsi</button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })()}

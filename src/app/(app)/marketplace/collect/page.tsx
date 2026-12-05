@@ -40,10 +40,14 @@ export default function CollectBoxPage() {
     try { await api(`/collect-box/${id}`, { method: "PUT", json: body }); } catch (e) { setErr(e instanceof ApiError ? e.message : "Gagal menyimpan"); load(); }
   };
 
-  const remove = async () => {
-    if (!sel.length || !confirm(`Hapus ${sel.length} produk dari Kotak Koleksi?`)) return;
-    await api("/collect-box/delete", { method: "POST", json: { ids: sel } }).catch(() => { });
-    setSel([]); load();
+  const [askDelete, setAskDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const remove = () => { if (sel.length) setAskDelete(true); };
+  const doRemove = async () => {
+    setDeleting(true);
+    try { await api("/collect-box/delete", { method: "POST", json: { ids: sel } }); setSel([]); setAskDelete(false); load(); }
+    catch (e) { setErr(e instanceof ApiError ? e.message : "Gagal menghapus"); setAskDelete(false); }
+    finally { setDeleting(false); }
   };
 
   const publish = (ids: number[]) => {
@@ -158,6 +162,20 @@ export default function CollectBoxPage() {
         </div>
       )}
 
+      {askDelete && (
+        <Dialog title="Hapus dari Kotak Koleksi?" icon={Trash2} onClose={() => !deleting && setAskDelete(false)}>
+          <div className="space-y-4 text-sm">
+            <p className="text-slate-600"><b className="text-navy">{sel.length} produk</b> akan dihapus dari Kotak Koleksi. Produk yang sudah tayang di Shopee tidak ikut terhapus.</p>
+            <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+              {items.filter((i) => sel.includes(i.id)).map((i) => <li key={i.id} className="truncate">• {i.name}</li>)}
+            </ul>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setAskDelete(false)} disabled={deleting} className="h-10 rounded-lg border border-slate-200 px-4 font-semibold text-slate-600">Batal</button>
+              <button type="button" onClick={doRemove} disabled={deleting} className="flex h-10 items-center gap-2 rounded-lg bg-rose-600 px-4 font-semibold text-white disabled:opacity-60">{deleting && <Loader2 size={15} className="animate-spin" />}Hapus</button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {pricing && <PriceDialog ids={sel} onClose={() => setPricing(false)} onDone={() => { setPricing(false); load(); }} />}
     </div>
   );
