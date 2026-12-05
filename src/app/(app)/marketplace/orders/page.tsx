@@ -389,6 +389,21 @@ export default function ShopeeOrders() {
     }
     load(true);
   }
+  /** "Cek semua resi": ask Shopee for every AWB number not issued yet (all pages, orders + Pengiriman Kilat). */
+  async function refreshAllAwb() {
+    setBusy("awbAll"); setNotice("");
+    let ready = 0, total = 0;
+    try {
+      // The server checks up to 100 orders + 100 reservations per call (25 s budget); repeat a few times for bigger backlogs.
+      for (let i = 0; i < 5; i++) {
+        const r = await api<{ ready: number; total: number; checked: number; timed_out: boolean }>("/labels/shopee/refresh", { method: "POST", json: { all: true } });
+        if (i === 0) total = r.total;
+        ready += r.ready;
+        if (!r.ready || (!r.timed_out && r.total < 200)) break;
+      }
+      setNotice(total ? `${ready} dari ${total} resi sudah terbit${ready < total ? ". Sisanya belum diterbitkan Shopee, coba lagi beberapa menit lagi." : "."}` : "Semua pesanan yang sudah diatur pengirimannya sudah punya resi.");
+    } catch (e) { setNotice(e instanceof ApiError ? e.message : "Gagal mengecek resi"); } finally { setBusy(""); load(true); }
+  }
   async function sync() {
     const targets = (shopId ? shopList.filter((s) => String(s.id) === shopId) : shopList).filter((s) => !s.is_demo);
     if (!targets.length) return;
@@ -559,6 +574,9 @@ export default function ShopeeOrders() {
           </button>
           {(state === "to_ship" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(needsShipping) || shippableBk.length > 0) && (
             <button onClick={() => setShipTarget({ orders: rows.filter(needsShipping).map((o) => o.id), bookings: shippableBk.map((b) => b.id) })} className="flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"><Truck size={15} />Atur Pengiriman Massal</button>
+          )}
+          {(rows.some(awaitingAwb) || bookings.some((b) => b.booking_status === "PROCESSED" && !b.tracking_number)) && (
+            <button onClick={refreshAllAwb} disabled={!!busy} title="Tanyakan ke Shopee semua nomor resi yang belum terbit, di semua halaman (pesanan dan Pengiriman Kilat)." className="flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{busy === "awbAll" ? <Loader2 size={15} className="animate-spin" /> : <RefreshCcw size={15} />}Cek semua resi</button>
           )}
           {(state === "processed" || state === "advance" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(canPrint) || printableBk.length > 0) && (
             <>
