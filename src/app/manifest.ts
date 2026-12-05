@@ -10,6 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",
+    // Link ke Pesanin yang dibuka saat aplikasi sudah terbuka → pakai jendela aplikasi yang ada (tidak menumpuk jendela baru).
+    ...({ launch_handler: { client_mode: ["navigate-existing", "auto"] } } as object),
     orientation: "portrait",
     background_color: "#ffffff",
     theme_color: "#FE551B",
