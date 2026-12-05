@@ -171,6 +171,7 @@ export default function ShopeeAds() {
   /** Row being changed in Shopee ("pause:camp-1", "budget:camp-1") and the open Modal Harian editor. */
   const [adBusy, setAdBusy] = useState("");
   const [budgetEdit, setBudgetEdit] = useState<{ key: string; value: string; unlimited: boolean } | null>(null);
+  const [roasEdit, setRoasEdit] = useState<{ key: string; value: string } | null>(null);
   const syncId = useRef(0);
 
   const { data: shops = [] } = useQuery({
@@ -247,7 +248,7 @@ export default function ShopeeAds() {
    * Pause / resume an ad or set its Modal Harian, straight in Shopee (same endpoint as Penjaga Iklan).
    * Shopee limits changes per ad per day and allows only one budget cut a day: its refusal is shown as is.
    */
-  const adAct = async (r: TableRow, action: "pause" | "resume" | "change_budget", budget?: number) => {
+  const adAct = async (r: TableRow, action: "pause" | "resume" | "change_budget" | "change_roas_target", value?: number) => {
     if (
       action === "pause" &&
       !(await askConfirm(
@@ -255,16 +256,21 @@ export default function ShopeeAds() {
         { title: "Jeda iklan?", confirmLabel: "Jeda iklan", danger: true },
       ))
     ) return;
-    setAdBusy(`${action === "change_budget" ? "budget" : "status"}:${r.key}`);
+    setAdBusy(`${action === "change_budget" ? "budget" : action === "change_roas_target" ? "roas" : "status"}:${r.key}`);
     setMsg("");
     try {
-      await api(`/marketplace/ads/guard/${r.id}`, { method: "POST", json: action === "change_budget" ? { action, budget } : { action } });
+      await api(`/marketplace/ads/guard/${r.id}`, {
+        method: "POST",
+        json: action === "change_budget" ? { action, budget: value } : action === "change_roas_target" ? { action, target: value } : { action },
+      });
       setMsg(
         action === "pause" ? `Iklan "${r.title}" dijeda di Shopee.`
           : action === "resume" ? `Iklan "${r.title}" dilanjutkan di Shopee.`
-            : `Modal harian "${r.title}" diubah jadi ${budget ? `${rupiah(budget)}/hari` : "tak terbatas"} di Shopee.`,
+            : action === "change_roas_target" ? `Target ROAS "${r.title}" diubah jadi ${fmtDec(value ?? 0, 1)} di Shopee.`
+              : `Modal harian "${r.title}" diubah jadi ${value ? `${rupiah(value)}/hari` : "tak terbatas"} di Shopee.`,
       );
       setBudgetEdit(null);
+      setRoasEdit(null);
       await load();
       setGuardKey((k) => k + 1);
     } catch (e) {
@@ -935,10 +941,50 @@ export default function ShopeeAds() {
                               )}
                             </td>
 
-                            {/* Target ROAS */}
+                            {/* Target ROAS: editable for ROAS-bidding ads (manual-bid and store-wide auto ads have none). */}
                             <td className="px-3 py-3.5 text-right whitespace-nowrap text-slate-700">
-                              {r.roas_target && r.roas_target > 0 ? (
-                                <p className="font-semibold text-slate-800">{fmtDec(r.roas_target, 1)}</p>
+                              {roasEdit?.key === r.key ? (
+                                <div className="ml-auto w-36 space-y-1.5 text-left">
+                                  <input
+                                    autoFocus
+                                    inputMode="decimal"
+                                    value={roasEdit.value}
+                                    onChange={(e) => setRoasEdit({ ...roasEdit, value: e.target.value.replace(/[^\d.,]/g, "") })}
+                                    onKeyDown={(e) => { if (e.key === "Escape") setRoasEdit(null); }}
+                                    className="w-full rounded-md border border-slate-300 px-2 py-1 text-right text-sm outline-none focus:border-brand-500"
+                                  />
+                                  {(() => {
+                                    const v = Number(roasEdit.value.replace(",", "."));
+                                    const valid = v >= 0.5 && v <= 100;
+                                    return (
+                                      <div className="flex justify-end gap-1.5">
+                                        <button onClick={() => setRoasEdit(null)} className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50">Batal</button>
+                                        <button
+                                          disabled={!!adBusy || !valid}
+                                          onClick={() => adAct(r, "change_roas_target", Math.round(v * 10) / 10)}
+                                          className="inline-flex items-center gap-1 rounded bg-brand-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+                                        >
+                                          {adBusy === `roas:${r.key}` && <Loader2 size={11} className="animate-spin" />}Simpan
+                                        </button>
+                                      </div>
+                                    );
+                                  })()}
+                                  <p className="whitespace-normal text-[10px] leading-snug text-slate-400">0,5–100. Makin tinggi, iklan makin hemat tapi tayangan bisa turun.</p>
+                                </div>
+                              ) : r.roas_target && r.roas_target > 0 ? (
+                                <p className="inline-flex items-center justify-end gap-1 font-semibold text-slate-800">
+                                  {r.kind !== "auto" && (
+                                    <button
+                                      onClick={() => setRoasEdit({ key: r.key, value: String(r.roas_target).replace(".", ",") })}
+                                      disabled={!!adBusy}
+                                      title="Ubah target ROAS di Shopee"
+                                      className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-brand-600 disabled:opacity-50"
+                                    >
+                                      <Pencil size={12} />
+                                    </button>
+                                  )}
+                                  {fmtDec(r.roas_target, 1)}
+                                </p>
                               ) : (
                                 <span className="text-slate-400">-</span>
                               )}
