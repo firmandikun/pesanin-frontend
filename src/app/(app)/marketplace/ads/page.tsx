@@ -172,6 +172,9 @@ export default function ShopeeAds() {
   const [adBusy, setAdBusy] = useState("");
   const [budgetEdit, setBudgetEdit] = useState<{ key: string; value: string; unlimited: boolean } | null>(null);
   const [roasEdit, setRoasEdit] = useState<{ key: string; value: string } | null>(null);
+  /** Aksi massal: selected shopee_ad_campaigns ids, and which value editor is open in the bulk bar. */
+  const [selected, setSelected] = useState<number[]>([]);
+  const [bulkEdit, setBulkEdit] = useState<{ kind: "budget" | "roas"; value: string; unlimited: boolean } | null>(null);
   const syncId = useRef(0);
 
   const { data: shops = [] } = useQuery({
@@ -280,6 +283,58 @@ export default function ShopeeAds() {
     }
   };
 
+  /**
+   * Aksi massal: one request per 25 ads to /marketplace/ads/guard/bulk (Shopee is called once per ad server-side).
+   * Ads that can't take the action (already paused, not paused) are left out here and skipped by the server too,
+   * so they don't use up Shopee's daily action limit.
+   */
+  const runBulk = async (action: "pause" | "resume" | "change_budget" | "change_roas_target", value?: number) => {
+    const rows = tableRows.filter((r) => selected.includes(r.id) && r.kind !== "auto"
+      && (action !== "pause" || r.status === "ongoing") && (action !== "resume" || r.status === "paused")
+      // Manual-bid ads have no ROAS target: Shopee would refuse it and count the attempt.
+      && (action !== "change_roas_target" || (r.roas_target ?? 0) > 0));
+    if (!rows.length) {
+      setMsg(action === "pause" ? "Tidak ada iklan berjalan di pilihanmu." : action === "resume" ? "Tidak ada iklan yang sedang dijeda di pilihanmu." : "Tidak ada iklan yang bisa diubah di pilihanmu.");
+      return;
+    }
+    const shopCount = new Set(rows.map((r) => r.shopName)).size;
+    const what = action === "pause" ? "Jeda" : action === "resume" ? "Lanjutkan" : action === "change_budget" ? `Ubah modal harian jadi ${value ? `${rupiah(value)}/hari` : "tak terbatas"} untuk` : `Ubah target ROAS jadi ${fmtDec(value ?? 0, 1)} untuk`;
+    const ok = await askConfirm(
+      `${what} ${rows.length} iklan${shopCount > 1 ? ` di ${shopCount} toko` : ""}? Perubahan langsung dikirim ke Shopee, dan Shopee membatasi jumlah perubahan per iklan per hari.`,
+      { title: "Aksi massal iklan", confirmLabel: action === "pause" ? "Jeda semua" : "Ya, terapkan", danger: action === "pause" },
+    );
+    if (!ok) return;
+    setAdBusy("bulk");
+    let done = 0, okCount = 0, skipped = 0;
+    const failed: string[] = [];
+    try {
+      for (let i = 0; i < rows.length; i += 25) {
+        const chunk = rows.slice(i, i + 25);
+        setMsg(`Memproses ${Math.min(i + chunk.length, rows.length)}/${rows.length} iklan di Shopee…`);
+        const res = await api<{ results: { id: number; ok: boolean; skipped?: boolean; error?: string }[] }>("/marketplace/ads/guard/bulk", {
+          method: "POST",
+          json: { ids: chunk.map((r) => r.id), action, ...(action === "change_budget" ? { budget: value } : action === "change_roas_target" ? { target: value } : {}) },
+        });
+        res.results.forEach((x) => {
+          if (x.ok) okCount++;
+          else if (x.skipped) skipped++;
+          else failed.push(`${chunk.find((r) => r.id === x.id)?.title ?? `#${x.id}`} (${x.error ?? "gagal"})`);
+        });
+        done += chunk.length;
+      }
+    } catch (e) {
+      failed.push(`${rows.length - done} iklan belum diproses: ${e instanceof ApiError ? e.message : "koneksi terputus"}`);
+    }
+    setMsg(`${okCount} iklan berhasil diubah di Shopee.`
+      + (skipped ? ` ${skipped} dilewati.` : "")
+      + (failed.length ? ` Gagal: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` dan ${failed.length - 5} lainnya` : ""}.` : ""));
+    setAdBusy("");
+    setBulkEdit(null);
+    if (!failed.length) setSelected([]);
+    await load();
+    setGuardKey((k) => k + 1);
+  };
+
   const shopNames = useMemo<Record<number, string>>(() => Object.fromEntries(shops.map((s) => [s.id, s.shop_name])), [shops]);
 
   // Build unified rows from campaigns so Individual, Group, and Auto ads all appear with zero dropped campaigns!
@@ -341,6 +396,12 @@ export default function ShopeeAds() {
       return true;
     });
   }, [tableRows, kindFilter, statusFilter, q]);
+
+  // A new filter, shop or date range shows other ads: don't keep acting on ones no longer on screen.
+  useEffect(() => { setSelected([]); setBulkEdit(null); }, [kindFilter, statusFilter, q, shop, range.from, range.to, mainTab]);
+  const selectableRows = useMemo(() => filteredRows.filter((r) => r.kind !== "auto"), [filteredRows]);
+  const allSelected = selectableRows.length > 0 && selectableRows.every((r) => selected.includes(r.id));
+  const toggleSelect = (id: number) => setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   const autoCampaigns = useMemo(() => {
     if (!d) return [];
@@ -654,6 +715,54 @@ export default function ShopeeAds() {
             ) : (
               /* Tab 1: Iklan Individual, Grup Iklan & Iklan Otomatis Table */
               <>
+              {/* ===== Aksi massal ===== */}
+              {selected.length > 0 && (
+                <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-brand-200 bg-brand-50 px-4 py-2.5 text-xs">
+                  <span className="font-semibold text-brand-800">{selected.length} iklan dipilih</span>
+                  <span className="mx-1 h-4 w-px bg-brand-200" />
+                  <button disabled={!!adBusy} onClick={() => runBulk("pause")} className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1.5 font-semibold text-amber-700 hover:bg-amber-50 disabled:opacity-50"><Pause size={12} />Jeda</button>
+                  <button disabled={!!adBusy} onClick={() => runBulk("resume")} className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"><Play size={12} />Lanjutkan</button>
+                  <button disabled={!!adBusy} onClick={() => setBulkEdit(bulkEdit?.kind === "budget" ? null : { kind: "budget", value: "", unlimited: false })} className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 font-semibold disabled:opacity-50 ${bulkEdit?.kind === "budget" ? "border-brand-500 bg-white text-brand-700" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}><Pencil size={12} />Ubah modal</button>
+                  <button disabled={!!adBusy} onClick={() => setBulkEdit(bulkEdit?.kind === "roas" ? null : { kind: "roas", value: "", unlimited: false })} className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 font-semibold disabled:opacity-50 ${bulkEdit?.kind === "roas" ? "border-brand-500 bg-white text-brand-700" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}><Pencil size={12} />Ubah target ROAS</button>
+                  {bulkEdit && (() => {
+                    const isBudget = bulkEdit.kind === "budget";
+                    const num = Number(bulkEdit.value.replace(",", "."));
+                    const valid = isBudget ? bulkEdit.unlimited || num >= 25000 : num >= 0.5 && num <= 100;
+                    return (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center rounded-md border border-slate-300 bg-white focus-within:border-brand-500">
+                          {isBudget && <span className="pl-2 text-slate-400">Rp</span>}
+                          <input
+                            autoFocus
+                            inputMode={isBudget ? "numeric" : "decimal"}
+                            disabled={isBudget && bulkEdit.unlimited}
+                            value={isBudget && bulkEdit.unlimited ? "" : bulkEdit.value}
+                            onChange={(e) => setBulkEdit({ ...bulkEdit, value: isBudget ? e.target.value.replace(/\D/g, "") : e.target.value.replace(/[^\d.,]/g, "") })}
+                            placeholder={isBudget ? "25000" : "misal 8"}
+                            className="w-24 bg-transparent px-1.5 py-1.5 outline-none disabled:text-slate-300"
+                          />
+                          {isBudget && <span className="pr-2 text-[10px] text-slate-400">/hari</span>}
+                        </div>
+                        {isBudget && (
+                          <label className="flex items-center gap-1 text-slate-600">
+                            <input type="checkbox" checked={bulkEdit.unlimited} onChange={(e) => setBulkEdit({ ...bulkEdit, unlimited: e.target.checked })} />Tak terbatas
+                          </label>
+                        )}
+                        <button
+                          disabled={!!adBusy || !valid}
+                          onClick={() => isBudget ? runBulk("change_budget", bulkEdit.unlimited ? 0 : num) : runBulk("change_roas_target", Math.round(num * 10) / 10)}
+                          className="rounded-md bg-brand-600 px-2.5 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+                        >
+                          Terapkan
+                        </button>
+                        <span className="text-[10px] text-slate-500">{isBudget ? "Min. Rp25.000" : "0,5–100; hanya iklan bertarget ROAS"}</span>
+                      </div>
+                    );
+                  })()}
+                  {adBusy === "bulk" && <Loader2 size={14} className="animate-spin text-brand-600" />}
+                  <button disabled={!!adBusy} onClick={() => { setSelected([]); setBulkEdit(null); }} className="ml-auto text-slate-500 hover:text-slate-800 disabled:opacity-50">Batal pilih</button>
+                </div>
+              )}
               {/* ===== Kartu iklan (HP): angka utama + "Lihat detail" untuk semua metrik ===== */}
               <div className="divide-y divide-slate-100 sm:hidden">
                 {filteredRows.map((r) => {
@@ -668,6 +777,9 @@ export default function ShopeeAds() {
                   return (
                     <div key={r.key} className="px-4 py-4">
                       <div className="flex gap-3">
+                        {r.kind !== "auto" && (
+                          <input type="checkbox" aria-label="Pilih iklan" checked={selected.includes(r.id)} onChange={() => toggleSelect(r.id)} className="mt-1 h-4 w-4 shrink-0" />
+                        )}
                         {isGroupOrAuto ? <CollageThumb images={r.collage} fallbackIcon={r.kind === "group" ? "group" : "auto"} />
                           : r.image ? <img src={r.image} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200 object-cover" />
                           : <span className="h-14 w-14 shrink-0 rounded-md bg-slate-100" />}
@@ -712,7 +824,17 @@ export default function ShopeeAds() {
                   <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-500">
                     <tr>
                       <th className="sticky left-0 z-10 w-[300px] min-w-[300px] bg-slate-50 px-4 py-3 shadow-[1px_0_0_0_#e2e8f0]">
-                        Info Iklan
+                        <label className="inline-flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            aria-label="Pilih semua iklan"
+                            disabled={!selectableRows.length}
+                            checked={allSelected}
+                            onChange={() => setSelected(allSelected ? [] : selectableRows.map((r) => r.id))}
+                            className="h-3.5 w-3.5"
+                          />
+                          Info Iklan
+                        </label>
                       </th>
                       <th className="px-3 py-3 whitespace-nowrap">Modal</th>
                       <th className="px-3 py-3 text-right whitespace-nowrap">
@@ -801,8 +923,13 @@ export default function ShopeeAds() {
                         <Fragment key={r.key}>
                           <tr className="group align-top hover:bg-slate-50/70">
                             {/* Sticky Info Iklan */}
-                            <td className="sticky left-0 z-10 bg-white px-4 py-3.5 shadow-[1px_0_0_0_#f1f5f9] group-hover:bg-slate-50/90">
+                            <td className={`sticky left-0 z-10 px-4 py-3.5 shadow-[1px_0_0_0_#f1f5f9] group-hover:bg-slate-50/90 ${selected.includes(r.id) ? "bg-brand-50/60" : "bg-white"}`}>
                               <div className="flex items-start gap-3">
+                                {r.kind !== "auto" ? (
+                                  <input type="checkbox" aria-label="Pilih iklan" checked={selected.includes(r.id)} onChange={() => toggleSelect(r.id)} className="mt-1 h-3.5 w-3.5 shrink-0" />
+                                ) : (
+                                  <span className="w-3.5 shrink-0" title="Iklan Produk Otomatis hanya bisa diubah di Seller Centre" />
+                                )}
                                 {isGroupOrAuto ? (
                                   <CollageThumb images={r.collage} fallbackIcon={r.kind === "group" ? "group" : "auto"} />
                                 ) : r.image ? (
