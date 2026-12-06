@@ -1,10 +1,11 @@
 "use client";
-import { Calculator, Download, Percent, Upload } from "lucide-react";
+import { Boxes, Calculator, Download, Link2, Percent, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/organisms/features/kit";
 import { api, ApiError, rupiah } from "@/lib/api";
+import { normSku, SKU_RE, SkuCombo, type MasterSku } from "@/components/molecules/SkuCombo";
 
-type Group = { key: string; listings: number; shops: string[]; price: number; image: string | null; example: string; cost_price: number | null; mixed: boolean; sold_30d?: number };
+type Group = { key: string; listings: number; shops: string[]; price: number; image: string | null; example: string; cost_price: number | null; mixed: boolean; sold_30d?: number; skus?: string[]; no_sku?: number; master_stock?: number | null };
 
 /** Minimal CSV reader for a sheet saved from Excel/Google Sheets: `;`, `,` or tab separated, quoted cells allowed. */
 function parseCsv(text: string): string[][] {
@@ -42,6 +43,8 @@ export function BulkCostDialog({ onClose, onSaved, onlyEmptyFirst = false }: { o
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [noKey, setNoKey] = useState(0);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [skuIn, setSkuIn] = useState<Record<string, string>>({});
+  const [masters, setMasters] = useState<MasterSku[]>([]);
   const [pct, setPct] = useState("40");
   const [onlyEmpty, setOnlyEmpty] = useState(onlyEmptyFirst);
   const [csvNote, setCsvNote] = useState("");
@@ -49,18 +52,25 @@ export function BulkCostDialog({ onClose, onSaved, onlyEmptyFirst = false }: { o
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
 
-  useEffect(() => {
+  const load = () => {
     setGroups(null);
-    api<{ groups: Group[]; without_key: number }>(`/marketplace/listing-costs?by=${by}`).then((d) => {
+    api<{ groups: Group[]; without_key: number; masters?: MasterSku[] }>(`/marketplace/listing-costs?by=${by}`).then((d) => {
+      setMasters(d.masters ?? []);
+      setSkuIn({});
       // Best sellers first: their HPP moves laba bersih the most.
       setGroups([...d.groups].sort((a, b) => (b.sold_30d ?? 0) - (a.sold_30d ?? 0) || a.key.localeCompare(b.key)));
       setNoKey(d.without_key);
       setValues(Object.fromEntries(d.groups.map((g) => [g.key, g.cost_price ? String(g.cost_price) : ""])));
     });
-  }, [by]);
+  };
+  useEffect(load, [by]); // eslint-disable-line react-hooks/exhaustive-deps
+  const masterBySku = useMemo(() => new Map(masters.map((m) => [normSku(m.sku), m])), [masters]);
 
   const shown = useMemo(() => (groups ?? []).filter((g) => !onlyEmpty || !g.cost_price), [groups, onlyEmpty]);
-  const changed = (groups ?? []).filter((g) => (values[g.key] ?? "") !== (g.cost_price ? String(g.cost_price) : ""));
+  const costChanged = (g: Group) => (values[g.key] ?? "") !== (g.cost_price ? String(g.cost_price) : "");
+  const newSku = (g: Group) => (by === "name" && !g.skus?.length && g.no_sku ? (skuIn[g.key] ?? "").trim() : "");
+  const changed = (groups ?? []).filter((g) => costChanged(g) || newSku(g));
+  const badSku = changed.some((g) => newSku(g) && !SKU_RE.test(newSku(g)));
 
   /** Quick estimate: HPP = x% of the selling price, only for rows still empty. */
   const fillPercent = () => {
@@ -99,8 +109,16 @@ export function BulkCostDialog({ onClose, onSaved, onlyEmptyFirst = false }: { o
   async function save() {
     setSaving(true); setErr("");
     try {
-      const r = await api("/marketplace/listing-costs", { method: "POST", json: { by, items: changed.map((g) => ({ key: g.key, cost_price: values[g.key] ? Number(values[g.key]) : null })) } });
-      onSaved(`HPP disimpan untuk ${r.updated} listing (${changed.length} ${by === "sku" ? "SKU" : "nama produk"}).`);
+      const r = await api<{ updated: number; skus?: number; failed?: string[] }>("/marketplace/listing-costs", { method: "POST", json: { by, items: changed.map((g) => ({
+        key: g.key,
+        ...(costChanged(g) ? { cost_price: values[g.key] ? Number(values[g.key]) : null } : {}),
+        ...(newSku(g) ? { sku: newSku(g).toUpperCase() } : {}),
+      })) } });
+      const msg = [r.updated && `HPP disimpan untuk ${r.updated} listing`, r.skus && `SKU tersimpan ke Shopee untuk ${r.skus} listing`].filter(Boolean).join(" · ") || "Tidak ada perubahan.";
+      if (r.failed?.length) {
+        setErr(`${msg}. Sebagian SKU ditolak Shopee:\n${r.failed.join("\n")}`);
+        load();
+      } else onSaved(`${msg}.`);
     } catch (e) { setErr(e instanceof ApiError ? e.message : "Gagal menyimpan HPP"); }
     finally { setSaving(false); }
   }
@@ -180,6 +198,26 @@ export function BulkCostDialog({ onClose, onSaved, onlyEmptyFirst = false }: { o
                       <div className="min-w-0">
                         <p title={name} className={`line-clamp-2 font-medium leading-snug text-navy ${by === "sku" ? "font-mono" : ""}`}>{name}</p>
                         {variant && <span className="mt-1 inline-block max-w-full truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{variant}</span>}
+                        {by === "name" && (g.skus?.length ? (
+                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="text-slate-400">SKU</span>
+                            {g.skus.map((x) => <span key={x} className="rounded bg-white px-1.5 py-0.5 font-mono font-semibold text-slate-700 ring-1 ring-slate-200">{x}</span>)}
+                            {g.master_stock != null && <span className="flex items-center gap-1 text-emerald-700"><Boxes size={11} />Stok Master · {g.master_stock}</span>}
+                            {!!g.no_sku && <span className="text-amber-600">{g.no_sku} listing belum ber-SKU</span>}
+                          </p>
+                        ) : g.no_sku ? (
+                          <div className="mt-1.5 w-52">
+                            <SkuCombo value={skuIn[g.key] ?? ""} invalid={!!(skuIn[g.key] ?? "").trim() && !SKU_RE.test((skuIn[g.key] ?? "").trim())} masters={masters}
+                              onChange={(v) => setSkuIn({ ...skuIn, [g.key]: v })} />
+                            {(() => {
+                              const typed = (skuIn[g.key] ?? "").trim();
+                              const m = typed ? masterBySku.get(normSku(typed)) : null;
+                              if (typed && !SKU_RE.test(typed)) return <p className="mt-0.5 text-[11px] text-rose-600">Huruf, angka, . / - _ saja</p>;
+                              if (m) return <p className="mt-0.5 flex items-start gap-1 text-[11px] leading-snug text-emerald-700"><Link2 size={11} className="mt-0.5 shrink-0" />Ada di Stok Master (stok {m.stock}). Stok toko ikut master.</p>;
+                              return <p className="mt-0.5 text-[11px] text-slate-400">{typed ? "SKU baru, disimpan ke Shopee" : "Belum ada SKU"}</p>;
+                            })()}
+                          </div>
+                        ) : null)}
                         {by === "sku" && <p title={g.example} className="max-w-[300px] truncate text-xs text-slate-400">{g.example}</p>}
                         {g.mixed && <p className="mt-0.5 text-[11px] text-amber-600">HPP saat ini berbeda-beda; nilai baru menyamakan semuanya</p>}
                       </div>
@@ -202,12 +240,12 @@ export function BulkCostDialog({ onClose, onSaved, onlyEmptyFirst = false }: { o
         {!groups && <p className="py-10 text-center text-sm text-slate-400">Memuat…</p>}
       </div>
 
-      {err && <p className="mt-3 rounded-lg bg-rose-50 p-2 text-sm text-rose-600">{err}</p>}
+      {err && <p className="mt-3 whitespace-pre-line rounded-lg bg-rose-50 p-2 text-sm text-rose-600">{err}</p>}
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <span className="text-sm text-slate-500">{changed.length} perubahan</span>
         <span className="flex gap-2">
           <button onClick={onClose} className="h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600">Batal</button>
-          <button onClick={save} disabled={!changed.length || saving} className="h-10 rounded-lg bg-brand-600 px-5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Menyimpan…" : "Simpan HPP"}</button>
+          <button onClick={save} disabled={!changed.length || saving || badSku} className="h-10 rounded-lg bg-brand-600 px-5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Menyimpan…" : "Simpan HPP"}</button>
         </span>
       </div>
     </Dialog>

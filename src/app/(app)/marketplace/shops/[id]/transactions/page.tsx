@@ -360,20 +360,24 @@ export default function Transactions({ params }: { params: Promise<{ id: string 
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-6 print:grid-cols-6 print:gap-2">
-        {[
-          ["Omzet", s.revenue, "text-navy"],
-          ["Potongan", s.fees, "text-rose-600"],
-          ["Pendapatan bersih", s.net_revenue, "text-blue-600"],
-          ["Total HPP", s.cogs, "text-orange-600"],
-          ["Biaya Iklan (Konversi)", s.ads, "text-violet-600"],
-          ["Laba Bersih", s.gross_profit, s.gross_profit >= 0 ? "text-emerald-600" : "text-rose-600"],
-        ].map(([l, v, c]) => (
-          <Panel key={l as string} className="p-3 sm:p-4 print:border print:border-slate-200 print:shadow-none print:p-2.5">
-            <p className="text-xs text-slate-500 print:text-[10px]">{l as string}</p>
-            <p className={`mt-1 text-base font-bold sm:text-lg print:text-sm ${c}`}>{loading ? "…" : rupiah(v as number)}</p>
+        {([
+          ["Omzet", s.revenue, "text-navy", null],
+          ["Potongan", s.fees, "text-rose-600", null],
+          ["Pendapatan bersih", s.net_revenue, "text-blue-600", null],
+          ["Total HPP", s.cogs, "text-orange-600", null],
+          ["Laba kotor", s.gross_profit, s.gross_profit >= 0 ? "text-emerald-600" : "text-rose-600", "Pendapatan bersih − HPP"],
+          ["Laba setelah iklan", s.profit, s.profit >= 0 ? "text-emerald-600" : "text-rose-600", `Iklan yang jadi pesanan ${rupiah(s.ads)}`],
+        ] as const).map(([l, v, c, sub]) => (
+          <Panel key={l} className="p-3 sm:p-4 print:border print:border-slate-200 print:shadow-none print:p-2.5">
+            <p className="text-xs text-slate-500 print:text-[10px]">{l}</p>
+            <p className={`mt-1 text-base font-bold sm:text-lg print:text-sm ${c}`}>{loading ? "…" : rupiah(v)}</p>
+            {sub && <p className="mt-0.5 text-[11px] text-slate-400 print:text-[9px]">{sub}</p>}
           </Panel>
         ))}
       </div>
+      <p className="-mt-1 text-xs text-slate-500 print:hidden">
+        Laba di sini dihitung per pesanan. <b className="font-semibold text-slate-600">Laba bersih</b> di Ringkasan toko dan Laporan Laba Rugi juga mengurangi iklan yang tidak menghasilkan pesanan dan biaya operasional, jadi angkanya lebih kecil.
+      </p>
 
       {!loading && s.missing_cost > 0 && (
         <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 print:hidden">
@@ -446,7 +450,7 @@ export default function Transactions({ params }: { params: Promise<{ id: string 
           <table className="w-full min-w-[1120px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                {["Detail pesanan", "Waktu Pesanan", "Jumlah", "Biaya", "Pendapatan", "HPP", "Biaya Iklan", "Laba Bersih", "Status", ""].map((h, idx) => (
+                {["Detail pesanan", "Waktu Pesanan", "Jumlah", "Biaya", "Pendapatan", "HPP", "Biaya Iklan", "Laba", "Status", ""].map((h, idx) => (
                   <th key={h || "action"} className={`px-3 py-3 font-semibold ${idx === 9 ? "print:hidden" : ""}`}>{h}</th>
                 ))}
               </tr>

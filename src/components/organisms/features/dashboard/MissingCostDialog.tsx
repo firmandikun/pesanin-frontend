@@ -1,8 +1,8 @@
 "use client";
-import { Boxes, Calculator, CheckCircle2, Link2, Loader2, Search } from "lucide-react";
+import { Boxes, Calculator, CheckCircle2, Link2, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState } from "react";
+import { SkuCombo } from "@/components/molecules/SkuCombo";
 import { Dialog } from "@/components/organisms/features/kit";
 import { api, ApiError, rupiah } from "@/lib/api";
 
@@ -183,74 +183,5 @@ export function MissingCostDialog({ days = 1, params, onClose, onSaved }: {
         </span>
       </div>
     </Dialog>
-  );
-}
-
-/**
- * SKU field with the seller's Stok Master SKUs as suggestions (instead of the browser's plain datalist). The list is
- * drawn in <body> at the field's position, so the table's scroll area can't clip it.
- */
-function SkuCombo({ value, invalid, masters, onChange }: { value: string; invalid: boolean; masters: Master[]; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
-
-  const q = norm(value);
-  const list = useMemo(() => masters
-    .filter((m) => !q || norm(m.sku).includes(q) || norm(m.name ?? "").includes(q))
-    .sort((a, b) => Number(!norm(a.sku).startsWith(q)) - Number(!norm(b.sku).startsWith(q)))
-    .slice(0, 8), [masters, q]);
-  const show = open && list.length > 0 && !(list.length === 1 && norm(list[0].sku) === q);
-
-  useEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const r = ref.current?.getBoundingClientRect();
-      if (r) setPos({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 320) });
-    };
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
-  }, [open]);
-  useEffect(() => { setActive(0); }, [q]);
-
-  const pick = (m: Master) => { onChange(m.sku); setOpen(false); };
-
-  return (
-    <>
-      <input ref={ref} value={value} placeholder="Isi SKU" autoComplete="off" spellCheck={false}
-        onChange={(e) => { onChange(e.target.value.replace(/\s+/g, "-")); setOpen(true); }}
-        onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)}
-        onKeyDown={(e) => {
-          if (!show) return;
-          if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, list.length - 1)); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-          else if (e.key === "Enter") { e.preventDefault(); pick(list[active]); }
-          else if (e.key === "Escape") setOpen(false);
-        }}
-        className={`input h-9 w-full px-2 font-mono text-xs uppercase ${invalid ? "border-rose-300" : ""}`} />
-      {show && pos && createPortal(
-        <div style={{ left: pos.left, top: pos.top, width: pos.width }} className="fixed z-[70] overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-slate-200">
-          <p className="flex items-center gap-1.5 border-b border-slate-100 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400"><Search size={11} />SKU di Stok Master</p>
-          <ul className="max-h-60 overflow-y-auto py-1">
-            {list.map((m, i) => (
-              <li key={m.id}>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); pick(m); }} onMouseEnter={() => setActive(i)}
-                  className={`flex w-full items-center gap-3 px-3 py-2 text-left ${i === active ? "bg-brand-50" : ""}`}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-xs font-semibold text-navy">{m.sku}</span>
-                    {m.name && <span className="block truncate text-[11px] text-slate-500">{m.name}</span>}
-                  </span>
-                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">Stok {m.stock}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>,
-        document.body,
-      )}
-    </>
   );
 }
