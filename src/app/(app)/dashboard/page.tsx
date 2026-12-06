@@ -7,9 +7,10 @@ import {
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChannelBadge } from "@/components/atoms/ChannelBadge";
 import { SalesTargetCard } from "@/components/organisms/features/dashboard/SalesTargetCard";
+import { MissingCostDialog } from "@/components/organisms/features/dashboard/MissingCostDialog";
 import { api, fmtDate, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -58,6 +59,8 @@ const MP_STEPS: { key: string; title: string; href: string; icon: LucideIcon }[]
 export default function Dashboard() {
   const { user } = useAuth();
   const [hideSetup, setHideSetup] = useState(true);
+  const [missingCost, setMissingCost] = useState(false);
+  const qc = useQueryClient();
   const { data: d = null } = useQuery({
     queryKey: ["dashboard", 1],
     queryFn: () => api<Data>("/dashboard?days=1"),
@@ -138,9 +141,9 @@ export default function Dashboard() {
         </section>
         <div className="mx-4"><SalesTargetCard /></div>
         {d && d.missing_cost_orders > 0 && (
-          <Link href="/marketplace/products?cost=empty&bulk=1" className="mx-4 flex items-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <button onClick={() => setMissingCost(true)} className="mx-4 flex items-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-800">
             <AlertTriangle size={16} className="shrink-0" /><span className="flex-1">{d.missing_cost_orders} pesanan berisi produk tanpa HPP</span><b className="whitespace-nowrap">Isi HPP</b>
-          </Link>
+          </button>
         )}
       </div>
 
@@ -181,10 +184,11 @@ export default function Dashboard() {
       <div className="hidden sm:block"><SalesTargetCard /></div>
 
       {d && d.missing_cost_orders > 0 && (
-        <Link href="/marketplace/products?cost=empty&bulk=1" className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <button onClick={() => setMissingCost(true)} className="flex w-full items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-800 transition hover:bg-amber-100/70">
           <AlertTriangle size={16} className="shrink-0" />{d.missing_cost_orders} pesanan berisi produk tanpa HPP, jadi laba bersih terlihat lebih tinggi dari aslinya.<b className="ml-auto whitespace-nowrap">Isi HPP</b><ChevronRight size={15} />
-        </Link>
+        </button>
       )}
+      {missingCost && <MissingCostDialog days={1} onClose={() => setMissingCost(false)} onSaved={() => qc.invalidateQueries({ queryKey: ["dashboard"] })} />}
 
       <div className="grid gap-5 xl:grid-cols-[1fr_380px] [&>*]:min-w-0">
         <section className="rounded-xl bg-white p-5">
