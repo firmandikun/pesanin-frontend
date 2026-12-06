@@ -105,63 +105,94 @@ export function BulkCostDialog({ onClose, onSaved, onlyEmptyFirst = false }: { o
     finally { setSaving(false); }
   }
 
+  // "Nama produk · Variasi": the variation is shown as a tag under the name.
+  const split = (key: string) => {
+    if (by === "sku") return { name: key, variant: null as string | null };
+    const i = key.lastIndexOf(" · ");
+    return i > 0 ? { name: key.slice(0, i), variant: key.slice(i + 3) } : { name: key, variant: null };
+  };
+
   return (
-    <Dialog title="Input HPP massal" icon={Calculator} onClose={onClose} width="max-w-3xl">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-slate-600">Kelompokkan berdasarkan</span>
-        {(["sku", "name"] as const).map((k) => (
-          <button key={k} onClick={() => setBy(k)} className={`h-9 rounded-lg px-3.5 text-sm font-semibold transition ${by === k ? "bg-navy text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
-            {k === "sku" ? "SKU unik" : "Nama produk unik"}
-          </button>
-        ))}
-        <label className="ml-auto flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" className="accent-brand-600" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} />Hanya yang HPP-nya kosong</label>
+    <Dialog title="Input HPP massal" icon={Calculator} onClose={onClose} width="max-w-4xl">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-slate-600">Kelompokkan</span>
+          <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+            {(["sku", "name"] as const).map((k) => (
+              <button key={k} onClick={() => setBy(k)} className={`h-8 rounded-md px-3 text-sm font-semibold transition ${by === k ? "bg-white text-navy shadow-sm" : "text-slate-500 hover:text-navy"}`}>
+                {k === "sku" ? "SKU unik" : "Nama produk unik"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" className="accent-brand-600" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} />Hanya yang HPP-nya kosong</label>
       </div>
       <p className="mt-2 text-xs text-slate-500">
         {by === "sku" ? "Satu nilai HPP berlaku untuk semua listing dengan SKU yang sama, di semua toko." : "Satu nilai HPP berlaku untuk semua listing dengan nama produk dan variasi yang sama, di semua toko."}
         {by === "sku" && noKey > 0 && <> {noKey} listing tanpa SKU tidak muncul di sini; pakai mode Nama produk unik.</>}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm">
-        <span className="text-slate-600">Banyak produk? Isi di Excel:</span>
-        <button onClick={exportCsv} disabled={!groups?.length} className="flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-navy hover:bg-slate-100 disabled:opacity-50"><Download size={13} />Unduh daftar (CSV)</button>
-        <button onClick={() => fileRef.current?.click()} disabled={!groups?.length} className="flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-navy hover:bg-slate-100 disabled:opacity-50"><Upload size={13} />Unggah CSV terisi</button>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importCsv(f); e.target.value = ""; }} />
-        <span className="text-xs text-slate-500">Isi kolom terakhir (HPP per unit), simpan sebagai CSV, lalu unggah.</span>
+      <div className="mt-3 grid gap-2 md:grid-cols-2">
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="text-xs font-semibold text-slate-600">Banyak produk? Isi di Excel</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button onClick={exportCsv} disabled={!groups?.length} className="flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-navy ring-1 ring-slate-200 hover:bg-slate-100 disabled:opacity-50"><Download size={13} />Unduh CSV</button>
+            <button onClick={() => fileRef.current?.click()} disabled={!groups?.length} className="flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-navy ring-1 ring-slate-200 hover:bg-slate-100 disabled:opacity-50"><Upload size={13} />Unggah CSV terisi</button>
+          </div>
+          <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importCsv(f); e.target.value = ""; }} />
+          <p className="mt-1.5 text-[11px] text-slate-400">Isi kolom terakhir (HPP per unit), simpan sebagai CSV, lalu unggah.</p>
+        </div>
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-600"><Percent size={13} />Isi cepat yang masih kosong</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <input type="number" min={1} max={100} className="input h-8 w-16 px-2 text-center" value={pct} onChange={(e) => setPct(e.target.value)} />
+            <span className="text-slate-600">% dari harga jual</span>
+            <button onClick={fillPercent} className="h-8 rounded-lg bg-white px-3 text-xs font-semibold text-navy ring-1 ring-slate-200 hover:bg-slate-100">Terapkan</button>
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-400">Contoh: 40% dari Rp10.000 = HPP Rp4.000.</p>
+        </div>
       </div>
       {csvNote && <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-700">{csvNote}</p>}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm">
-        <Percent size={15} className="text-slate-500" />
-        <span className="text-slate-600">Isi yang kosong dengan</span>
-        <input type="number" min={1} max={100} className="input h-8 w-20 px-2" value={pct} onChange={(e) => setPct(e.target.value)} />
-        <span className="text-slate-600">% dari harga jual</span>
-        <button onClick={fillPercent} className="h-8 rounded-lg bg-white px-3 text-xs font-semibold text-navy hover:bg-slate-100">Terapkan</button>
-      </div>
-
-      <div className="mt-3 max-h-[46vh] overflow-y-auto">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-white text-left text-xs uppercase tracking-wide text-slate-500">
-            <tr><th className="py-2 pr-3 font-semibold">{by === "sku" ? "SKU" : "Nama produk"}</th><th className="py-2 pr-3 font-semibold">Terjual 30 hr</th><th className="py-2 pr-3 font-semibold">Listing</th><th className="py-2 pr-3 font-semibold">Harga jual</th><th className="py-2 pr-3 font-semibold">HPP / unit</th><th className="py-2 font-semibold">Margin</th></tr>
+      <div className="mt-3 max-h-[50vh] overflow-auto rounded-xl ring-1 ring-slate-200">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="sticky top-0 z-10 bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500 shadow-[0_1px_0_#e2e8f0]">
+            <tr>
+              <th className="px-3 py-2.5 font-semibold">{by === "sku" ? "SKU" : "Produk"}</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">Terjual 30 hr</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Listing</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">Harga jual</th>
+              <th className="whitespace-nowrap px-3 py-2.5 font-semibold">HPP / unit</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Margin</th>
+            </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {shown.map((g) => {
               const v = Number(values[g.key] || 0);
               const margin = v ? Math.round(((g.price - v) / g.price) * 100) : null;
+              const { name, variant } = split(g.key);
               return (
-                <tr key={g.key}>
-                  <td className="py-2.5 pr-3">
-                    <p className={`font-medium text-navy ${by === "sku" ? "font-mono" : ""}`}>{g.key}</p>
-                    {by === "sku" && <p className="max-w-[260px] truncate text-xs text-slate-400">{g.example}</p>}
-                    {g.mixed && <p className="text-xs text-amber-600">HPP saat ini berbeda-beda; nilai baru akan menyamakan semuanya</p>}
+                <tr key={g.key} className="align-middle hover:bg-slate-50/60">
+                  <td className="px-3 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {g.image ? <img src={g.image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" /> : <span className="h-10 w-10 shrink-0 rounded-lg bg-slate-100" />}
+                      <div className="min-w-0">
+                        <p title={name} className={`line-clamp-2 font-medium leading-snug text-navy ${by === "sku" ? "font-mono" : ""}`}>{name}</p>
+                        {variant && <span className="mt-1 inline-block max-w-full truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{variant}</span>}
+                        {by === "sku" && <p title={g.example} className="max-w-[300px] truncate text-xs text-slate-400">{g.example}</p>}
+                        {g.mixed && <p className="mt-0.5 text-[11px] text-amber-600">HPP saat ini berbeda-beda; nilai baru menyamakan semuanya</p>}
+                      </div>
+                    </div>
                   </td>
-                  <td className={`py-2.5 pr-3 ${g.sold_30d ? "font-semibold text-navy" : "text-slate-300"}`}>{g.sold_30d ?? 0}</td>
-                  <td className="py-2.5 pr-3 text-slate-600">{g.listings}<span className="block text-xs text-slate-400">{g.shops.length} toko</span></td>
-                  <td className="py-2.5 pr-3 text-slate-600">{rupiah(g.price)}</td>
-                  <td className="py-2.5 pr-3">
-                    <span className="relative inline-block"><span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
-                      <input type="number" min={0} className="input h-9 w-36 pl-7 pr-2" value={values[g.key] ?? ""} placeholder="0" onChange={(e) => setValues({ ...values, [g.key]: e.target.value })} /></span>
+                  <td className={`px-3 py-2.5 text-right tabular-nums ${g.sold_30d ? "font-semibold text-navy" : "text-slate-300"}`}>{g.sold_30d ?? 0}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-slate-600 tabular-nums">{g.listings}<span className="block text-[11px] text-slate-400">{g.shops.length} toko</span></td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-slate-700 tabular-nums">{rupiah(g.price)}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="relative block w-32"><span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
+                      <input type="number" min={0} className="input h-9 w-full pl-8 pr-2 tabular-nums" value={values[g.key] ?? ""} placeholder="0" onChange={(e) => setValues({ ...values, [g.key]: e.target.value })} /></span>
                   </td>
-                  <td className={`py-2.5 text-sm font-semibold ${margin === null ? "text-slate-300" : margin < 15 ? "text-orange-600" : "text-emerald-600"}`}>{margin === null ? "-" : `${margin}%`}</td>
+                  <td className={`px-3 py-2.5 text-right text-sm font-semibold tabular-nums ${margin === null ? "text-slate-300" : margin < 15 ? "text-orange-600" : "text-emerald-600"}`}>{margin === null ? "–" : `${margin}%`}</td>
                 </tr>
               );
             })}

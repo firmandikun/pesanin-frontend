@@ -174,16 +174,18 @@ function Orders() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="page-title mr-auto">{TITLES[view]}</h1>
-        <Select className="input w-48" value={filters.product_id} onChange={(e) => f("product_id", e.target.value)}>
-          <option value="">Filter Product</option>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </Select>
-        <DateRangePicker value={{ from: filters.from, to: filters.to }} onChange={(r) => { setFilters({ ...filters, from: r.from, to: r.to }); setPage(1); }} />
-        {view === "all" && <button className="btn-outline" onClick={() => setFuQueue(true)} title="Kirim follow up WhatsApp satu per satu, pesan sudah terisi"><MessageCircle size={16} />Antrean Follow Up</button>}
-        {view === "all" && staff.length > 0 && <button className="btn-outline" onClick={() => setCsReport(true)}><BarChart3 size={16} />Kinerja CS</button>}
-        {view === "all" && <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16} />Input Order</button>}
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+        <h1 className="page-title col-span-2 mb-1 sm:mb-0 sm:mr-auto">{TITLES[view]}</h1>
+        <div className="col-span-2 sm:w-48">
+          <Select className="input w-full" value={filters.product_id} onChange={(e) => f("product_id", e.target.value)}>
+            <option value="">Filter Product</option>
+            {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </Select>
+        </div>
+        <DateRangePicker className="col-span-2 min-w-0 [&>button]:w-full" value={{ from: filters.from, to: filters.to }} onChange={(r) => { setFilters({ ...filters, from: r.from, to: r.to }); setPage(1); }} />
+        {view === "all" && <button className="btn-outline justify-center" onClick={() => setFuQueue(true)} title="Kirim follow up WhatsApp satu per satu, pesan sudah terisi"><MessageCircle size={16} />Antrean Follow Up</button>}
+        {view === "all" && staff.length > 0 && <button className="btn-outline justify-center" onClick={() => setCsReport(true)}><BarChart3 size={16} />Kinerja CS</button>}
+        {view === "all" && <button className={`btn-primary justify-center ${staff.length > 0 ? "col-span-2" : ""}`} onClick={() => setCreating(true)}><Plus size={16} />Input Order</button>}
       </div>
 
       {view === "all" && <div className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">

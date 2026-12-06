@@ -1,5 +1,5 @@
 "use client";
-import { AlertTriangle, Boxes, Wallet, Check, History, Link2, Loader2, Package, Pencil, Plus, RefreshCcw, Sparkles, Trash2, Unlink, X } from "lucide-react";
+import { AlertTriangle, Boxes, Wallet, Check, History, Link2, Loader2, Package, Pencil, Plus, RefreshCcw, Layers, Trash2, Unlink, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ShopeeMark } from "@/components/atoms/ChannelBadge";
 import { askConfirm, showAlert } from "@/components/molecules/Dialogs";
@@ -60,7 +60,7 @@ export default function StockMasterPage() {
       <PageHead title="Stok Master" tutorial={false} crumbs={[["Marketplace"], ["Stok Master"]]}>
         <button onClick={() => setLinking("new")} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50"><Plus size={16} />Dari satu listing</button>
         <button onClick={generate} disabled={busy === "gen"} className="flex h-10 items-center gap-2 rounded-lg bg-[#ee4d2d] px-4 text-sm font-semibold text-white hover:bg-[#d73f22] disabled:opacity-60">
-          {busy === "gen" ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}Buat dari SKU yang sama{s?.candidates ? ` (${s.candidates})` : ""}
+          {busy === "gen" ? <Loader2 size={16} className="animate-spin" /> : <Layers size={16} />}Buat dari SKU yang sama{s?.candidates ? ` (${s.candidates})` : ""}
         </button>
       </PageHead>
 

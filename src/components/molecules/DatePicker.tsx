@@ -86,7 +86,7 @@ export function DateRangePicker({ value, onChange, className = "" }: { value: Ra
       <button type="button" onClick={() => pop.setOpen(!pop.open)} className={`${triggerCls} ${pop.open ? "border-brand-500 ring-4 ring-brand-100" : ""}`}>
         <CalendarDays size={16} className="text-slate-500" />
         <span className="whitespace-nowrap">{label(value.from)} - {label(value.to)}</span>
-        <ChevronDown size={15} className={`text-slate-400 transition ${pop.open ? "rotate-180" : ""}`} />
+        <ChevronDown size={15} className={`ml-auto text-slate-400 transition ${pop.open ? "rotate-180" : ""}`} />
       </button>
       {pop.open && (
         <div ref={pop.panelRef} style={pop.panelStyle} className={`${pop.panel} flex w-max animate-[fadeIn_.15s_ease-out]`}>

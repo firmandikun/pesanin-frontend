@@ -101,11 +101,11 @@ export default function ScanOutPage() {
       {err && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}
 
       {cur ? (
-        <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-          <Panel className="space-y-4 p-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <Panel className="min-w-0 space-y-4 p-4 sm:p-5">
             <div className="flex items-center gap-2 text-[15px] font-semibold text-slate-800"><Smartphone size={18} className="text-brand-600" />Scan pakai HP</div>
             <div className="flex justify-center rounded-xl bg-white p-3 ring-1 ring-slate-200">
-              {qr ? <img src={qr} alt="QR scan out" className="h-56 w-56" /> : <Loader2 className="m-20 animate-spin text-slate-400" />}
+              {qr ? <img src={qr} alt="QR scan out" className="aspect-square w-full max-w-[224px] select-none" /> : <Loader2 className="m-20 animate-spin text-slate-400" />}
             </div>
             <ol className="list-decimal space-y-1 pl-5 text-xs text-slate-500">
               <li>Scan QR ini dengan kamera HP.</li>
@@ -116,12 +116,12 @@ export default function ScanOutPage() {
             <ManualScan sessionId={cur.session.id} onResult={(r) => r.summary && setCur((c) => c && { ...c, summary: r.summary!, parcels: r.parcel && r.status !== "duplicate" ? [r.parcel, ...c.parcels] : c.parcels })} />
           </Panel>
 
-          <div className="space-y-5">
-            <Panel className="p-5">
+          <div className="min-w-0 space-y-5">
+            <Panel className="p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />Sesi #{cur.session.id} aktif</span>
                 <span className="text-xs text-slate-400">Mulai {scanTime(cur.session.started_at, true)} · {cur.session.scanned_by}</span>
-                <button onClick={finish} disabled={busy} className="ml-auto flex h-10 items-center gap-2 rounded-lg bg-navy px-5 text-sm font-semibold text-white disabled:opacity-50"><CheckCircle2 size={16} />Selesai</button>
+                <button onClick={finish} disabled={busy} className="flex h-10 w-full items-center justify-center gap-2 sm:ml-auto sm:w-auto rounded-lg bg-navy px-5 text-sm font-semibold text-white disabled:opacity-50"><CheckCircle2 size={16} />Selesai</button>
               </div>
               <Totals summary={cur.summary} />
               {cur.summary.unknown > 0 && (
@@ -156,17 +156,36 @@ export default function ScanOutPage() {
           </div>
         </div>
       ) : (
-        <Panel className="flex flex-col items-center gap-3 p-10 text-center">
+        <Panel className="flex flex-col items-center gap-3 px-5 py-8 text-center sm:p-10">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><QrCode size={26} /></span>
           <p className="max-w-md text-sm text-slate-500">Klik <b>Mulai Sesi Scan</b> untuk menampilkan QR. Scan QR dengan HP untuk membuka kamera scanner, atau pakai scanner barcode USB langsung di halaman ini.</p>
         </Panel>
       )}
 
       <Panel className="overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 text-sm font-semibold text-slate-700"><History size={16} />Riwayat Scan Out<span className="ml-auto text-xs font-normal text-slate-400">Disimpan 10 hari, lalu dihapus otomatis. Unduh PDF bila perlu arsip lebih lama.</span></div>
+        <div className="flex flex-col gap-0.5 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:gap-2 sm:px-5">
+          <span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><History size={16} className="shrink-0" />Riwayat Scan Out</span>
+          <span className="text-xs text-slate-400 sm:ml-auto">Disimpan 10 hari, lalu dihapus otomatis. Unduh PDF bila perlu arsip lebih lama.</span>
+        </div>
         {!hist ? <p className="p-6 text-sm text-slate-400"><Loader2 size={16} className="inline animate-spin" /> Memuat…</p>
-          : !hist.data.length ? <p className="p-8 text-center text-sm text-slate-400">Belum ada sesi scan.</p> : (
-            <table className="w-full text-sm">
+          : !hist.data.length ? <p className="p-8 text-center text-sm text-slate-400">Belum ada sesi scan.</p> : (<>
+            <ul className="divide-y divide-slate-100 sm:hidden">
+              {hist.data.map((h) => (
+                <li key={h.id} className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-800">Sesi #{h.id}</span>
+                    {h.open ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Aktif</span> : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">Selesai</span>}
+                    <span className="ml-auto text-sm font-semibold text-slate-800">{cur?.session.id === h.id ? cur.summary.total : h.parcels_count}<span className="ml-1 text-xs font-normal text-slate-400">paket</span></span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">{scanTime(h.started_at, true)}{h.finished_at && ` – ${scanTime(h.finished_at).slice(0, 5)}`} · {h.scanned_by ?? "-"}</p>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <button onClick={() => view(h.id)} className="h-9 rounded-lg text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Rekap</button>
+                    <button onClick={() => pdf(h.id)} className="flex h-9 items-center justify-center gap-1 rounded-lg bg-brand-50 text-xs font-semibold text-brand-700 hover:bg-brand-100"><FileDown size={14} />PDF</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <table className="hidden w-full text-sm sm:table">
               <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr><th className="px-5 py-2">Sesi</th><th className="px-5 py-2">Waktu</th><th className="px-5 py-2">Petugas</th><th className="px-5 py-2">Paket</th><th className="px-5 py-2">Status</th><th /></tr></thead>
               <tbody>
                 {hist.data.map((h) => (
@@ -184,7 +203,7 @@ export default function ScanOutPage() {
                 ))}
               </tbody>
             </table>
-          )}
+          </>)}
         {hist && hist.last_page > 1 && <div className="border-t border-slate-100 p-3"><Pagination page={page} last={hist.last_page} onChange={setPage} total={hist.total} /></div>}
       </Panel>
 
