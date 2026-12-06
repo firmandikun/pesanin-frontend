@@ -10,6 +10,7 @@ import { PageHead, Panel } from "@/components/organisms/features/kit";
 import { Select } from "@/components/atoms/Select";
 import { api, isoDate, rupiah } from "@/lib/api";
 import { BackfillNotice, useBackfillReload } from "@/components/molecules/BackfillNotice";
+import { MissingCostDialog } from "@/components/organisms/features/dashboard/MissingCostDialog";
 
 type Money = { orders: number; items: number; gmv: number; revenue: number; fees: number; cogs: number; ads: number; opex: number; gross_profit: number; net_profit: number; margin: number; roas: number | null };
 type Data = {
@@ -49,6 +50,7 @@ function Profit() {
   const [range, setRange] = useState(todayRange());
   const [channel, setChannel] = useState(sp.get("channel") ?? "");
   const [shopId, setShopId] = useState(sp.get("shop_id") ?? "");
+  const [missingCost, setMissingCost] = useState(false);
   const { data: shopsRes } = useQuery({
     queryKey: ["marketplace-shops"],
     queryFn: () => api<{ shops: { id: number; shop_name: string }[] }>("/marketplace/shops").catch(() => ({ shops: [] })),
@@ -111,8 +113,12 @@ function Profit() {
           {(s.pending_fee_orders > 0 || s.missing_cost_orders > 0) && (
             <div className="space-y-1.5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
               {s.pending_fee_orders > 0 && <p className="flex gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{s.pending_fee_orders} pesanan Shopee belum final — potongannya diestimasi dari rata-rata toko sampai dana dilepas Shopee.</p>}
-              {s.missing_cost_orders > 0 && <p className="flex gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{s.missing_cost_orders} pesanan belum punya HPP (dianggap 0). Isi harga modal di <Link href="/products" className="font-semibold underline">Produk</Link> atau hubungkan listing di <Link href="/marketplace/products" className="font-semibold underline">Produk Marketplace</Link>.</p>}
+              {s.missing_cost_orders > 0 && <p className="flex gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" /><span className="flex-1">{s.missing_cost_orders} pesanan belum punya HPP (dianggap 0), jadi laba bersih terlihat lebih tinggi.</span><button onClick={() => setMissingCost(true)} className="shrink-0 whitespace-nowrap font-semibold underline">Lihat produknya & isi HPP</button></p>}
             </div>
+          )}
+          {missingCost && (
+            <MissingCostDialog params={{ from: range.from, to: range.to, ...(channel ? { channel } : {}), ...(shopId ? { shop_id: shopId } : {}) }}
+              onClose={() => setMissingCost(false)} onSaved={() => { reload(); qc.invalidateQueries({ queryKey: ["sales-target"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); }} />
           )}
 
           <div className="grid gap-5 xl:grid-cols-[1fr_360px]">

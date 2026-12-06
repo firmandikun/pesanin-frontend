@@ -11,17 +11,29 @@ type Row = {
   type: "listing" | "product" | "unsynced"; id: number | null; name: string; variant: string | null; image: string | null; shop: string | null;
   sku: string | null; price: number; stock: number | null; status: string | null; qty: number; orders: number; master: Master | null;
 };
-type Data = { days: number; orders: number; rows: Row[]; masters: Master[] };
+type Data = { days: number; from: string; to: string; orders: number; rows: Row[]; masters: Master[] };
 type Result = { saved: number; skus: number; joined: Record<string, { sku: string; stock: number }>; failed: Record<string, string> };
 
 const norm = (s: string) => s.trim().toLowerCase();
+const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+function period(d: Data, custom: boolean) {
+  if (!custom) return d.days === 1 ? "hari ini" : `${d.days} hari terakhir`;
+  return d.from === d.to ? `tanggal ${fmtDay(d.from)}` : `periode ${fmtDay(d.from)} – ${fmtDay(d.to)}`;
+}
 const SKU_RE = /^[A-Za-z0-9._/-]+$/;
 
 /**
  * Dashboard "N pesanan berisi produk tanpa HPP": the products behind it, to fill in place. A Shopee listing without a
  * SKU can get one here; when that SKU already exists in Stok Master, the listing joins it and its stock follows the master.
  */
-export function MissingCostDialog({ days = 1, onClose, onSaved }: { days?: number; onClose: () => void; onSaved: () => void }) {
+export function MissingCostDialog({ days = 1, params, onClose, onSaved }: {
+  days?: number;
+  /** A report's own filters instead of "the last N days": from, to (YYYY-MM-DD), channel, shop_id. */
+  params?: Record<string, string>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const query = new URLSearchParams(params && params.from ? params : { days: String(days) }).toString();
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
   const [cost, setCost] = useState<Record<string, string>>({});
@@ -29,9 +41,9 @@ export function MissingCostDialog({ days = 1, onClose, onSaved }: { days?: numbe
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
-  const load = () => api<Data>(`/marketplace/listings/missing-cost?days=${days}`).then(setData)
+  const load = () => api<Data>(`/marketplace/listings/missing-cost?${query}`).then(setData)
     .catch((e) => setErr(e instanceof ApiError && e.status === 403 ? "Peranmu tidak punya akses untuk mengisi HPP. Minta pemilik toko atau admin." : "Daftar produk gagal dimuat."));
-  useEffect(() => { load(); }, [days]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const masters = useMemo(() => new Map((data?.masters ?? []).map((m) => [norm(m.sku), m])), [data]);
   const key = (r: Row) => `${r.type}:${r.id}`;
@@ -73,7 +85,7 @@ export function MissingCostDialog({ days = 1, onClose, onSaved }: { days?: numbe
         <>
           <p className="text-sm text-slate-600">
             {data.orders > 0
-              ? <><b className="text-navy">{data.orders} pesanan</b> {data.days === 1 ? "hari ini" : `${data.days} hari terakhir`} berisi <b className="text-navy">{rows.length} produk</b> yang belum punya HPP. Isi HPP-nya supaya laba bersih akurat.</>
+              ? <><b className="text-navy">{data.orders} pesanan</b> {period(data, !!params?.from)} berisi <b className="text-navy">{rows.length} produk</b> yang belum punya HPP. Isi HPP-nya supaya laba bersih akurat.</>
               : "Semua produk yang terjual sudah punya HPP."}
           </p>
           {rows.some((r) => r.type === "listing" && !r.sku) && (
