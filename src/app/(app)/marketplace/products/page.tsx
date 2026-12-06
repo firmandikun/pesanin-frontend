@@ -85,6 +85,56 @@ function CostCell({ l, onSaved }: { l: Listing; onSaved: (v: number | null) => v
   );
 }
 
+/**
+ * One HPP for every variation of a product at once (added next to the per-variation HPP, which stays as it is).
+ * Prefilled when all variations already share one HPP.
+ */
+function GroupCostCell({ group, onSaved }: { group: Listing[]; onSaved: (ids: number[], v: number | null) => void }) {
+  const costs = [...new Set(group.map((l) => l.cost_price || 0))];
+  const same = costs.length === 1 && costs[0] ? String(costs[0]) : "";
+  const complete = group.every((l) => l.cost_price);
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState(same);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (v === "") return;
+    if (!same && complete && !(await askConfirm(`HPP ${group.length} variasi berbeda-beda. Samakan semuanya jadi ${rupiah(Number(v))}?`))) return;
+    setBusy(true);
+    const cost = Number(v);
+    try {
+      const done: number[] = [];
+      const failed: string[] = [];
+      await runLimited(group, 4, async (l) => {
+        try {
+          await api(`/marketplace/listings/${l.id}/cost`, { method: "PUT", json: { cost_price: cost } });
+          done.push(l.id);
+        } catch (e) { failed.push(`${l.model_name || l.name}: ${e instanceof ApiError ? e.message : "gagal"}`); }
+      });
+      onSaved(done, cost);
+      if (failed.length) showAlert(`${done.length} variasi tersimpan, ${failed.length} gagal:\n${failed.join("\n")}`, "Sebagian gagal");
+      else setEdit(false);
+    } finally { setBusy(false); }
+  };
+  if (!edit) {
+    return (
+      <button type="button" onClick={() => { setV(same); setEdit(true); }} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#ee4d2d] hover:underline">
+        {complete ? <><Pencil size={11} />Ubah HPP semua variasi</> : <><Plus size={12} />Isi HPP semua variasi</>}
+      </button>
+    );
+  }
+  return (
+    <span className="mt-1.5 flex flex-col gap-1">
+      <span className="inline-flex items-center gap-1">
+        <span className="relative"><span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
+          <input autoFocus type="number" min={0} className="input h-8 w-28 pl-7 pr-2 text-xs" value={v} placeholder="0" onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} /></span>
+        <button onClick={save} disabled={busy || v === ""} className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ee4d2d] text-white disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}</button>
+        <button onClick={() => setEdit(false)} disabled={busy} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={14} /></button>
+      </span>
+      <span className="text-[11px] text-slate-400">Berlaku untuk {group.length} variasi</span>
+    </span>
+  );
+}
+
 function StockCell({ l, onSaved }: { l: Listing; onSaved: (v: number) => void }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(String(l.stock));
@@ -663,6 +713,7 @@ function Products() {
                             {costFilled}/{g.length} Variasi Terisi
                           </button>
                         )}
+                        {hasVariations && <div><GroupCostCell group={g} onSaved={(ids, v) => ids.forEach((id) => patch(id, { cost_price: v }))} /></div>}
                       </div>
 
                       {/* Toko & Status */}

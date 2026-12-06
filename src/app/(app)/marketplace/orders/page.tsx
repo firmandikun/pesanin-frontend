@@ -2,6 +2,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownUp, CheckCircle2, FileText, Info, Loader2, MessageSquare, PackageCheck, PackageSearch, PackageX, Printer, RefreshCcw, Search, StickyNote, Store, Truck, XCircle } from "lucide-react";
 import { CancelStockDialog, ReturnDialog, SellerNote } from "@/components/organisms/features/marketplace/AfterSales";
+import { ReturnsSummary } from "@/components/organisms/features/marketplace/ReturnsSummary";
 import { askConfirm } from "@/components/molecules/Dialogs";
 import { TrackingModal } from "@/components/organisms/TrackingModal";
 import { ShipModal } from "@/components/organisms/features/marketplace/ShipModal";
@@ -620,6 +621,7 @@ export default function ShopeeOrders() {
           </div>
         </div>
 
+        {showingReturns && <ReturnsSummary shopId={shopId || undefined} />}
         {showingReturns ? <ReturnsList data={returns} fetching={retFetching} stale={retStale} onPage={setPage} perPage={perPage} onPerPage={setPerPage} showShop={!shopId} onOpen={setRetOpen} onOrder={(oid) => router.push(`/marketplace/orders/${oid}`)} /> : (<>
         {/* Result count, sort, mass actions */}
         <div className="mt-3 flex flex-wrap items-center gap-3 sm:mt-6">
