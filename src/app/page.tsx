@@ -2,6 +2,7 @@
 import { Geist } from "next/font/google";
 import Link from "next/link";
 import { DemoLink, Faq, HomeHeader, PricingPlans, SegmentTabs } from "@/components/organisms/features/home/HomeClient";
+import { HeroDashboard } from "@/components/organisms/features/home/HeroDashboard";
 import { WRAP, Wordmark } from "@/components/organisms/features/home/shared";
 import { WaLink } from "@/components/organisms/features/marketing/Contact";
 
@@ -65,7 +66,7 @@ export default function Home() {
       {/* HERO (1:4211) */}
       <section className="relative overflow-hidden">
         <img src="/landing/hero-swoosh.png" alt="" aria-hidden className="pointer-events-none absolute right-0 top-[-50px] z-0 hidden h-[342px] w-[310px] object-cover lg:block" />
-        <div className={`${WRAP} relative z-10 flex flex-col gap-[40px] py-[40px] lg:flex-row lg:items-start lg:gap-[80px] lg:py-[80px]`}>
+        <div className={`${WRAP} relative z-10 flex flex-col gap-[40px] pb-[40px] pt-[24px] lg:flex-row lg:items-start lg:gap-[80px] lg:pb-[80px] lg:pt-[40px]`}>
           <div className="flex flex-col justify-center gap-[32px] lg:w-[456px] lg:shrink-0">
             <div className="flex flex-col gap-[24px]">
               <h1 className="text-[32px] font-bold leading-[42px] sm:leading-[52px] tracking-[0.08px] sm:text-[40px]">
@@ -85,9 +86,7 @@ export default function Home() {
           </div>
           <div className="min-w-0 flex-1 rounded-[20px] border border-[#f7f7f7] bg-white p-[11px] shadow-[inset_0_0_12px_rgba(0,0,0,0.025)] max-sm:p-[7px]">
             <div className="rounded-[12px] border border-[#f5f5f5] bg-white p-[3px]">
-              <div className="relative aspect-[3360/1573] w-full overflow-hidden rounded-[12px]">
-                <img src="/landing/hero-dashboard.png" alt="Dashboard Pesanin" className="absolute left-0 top-[-33.5%] h-[133.5%] w-full max-w-none" />
-              </div>
+              <HeroDashboard />
             </div>
           </div>
         </div>

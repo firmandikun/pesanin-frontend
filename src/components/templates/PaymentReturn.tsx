@@ -2,8 +2,9 @@
 import { CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, rupiah } from "@/lib/api";
+import { paySnap, type SnapConfig } from "@/lib/midtrans";
 
-type S = { code: string; total: number; payment_status: string; status: string; payment_url: string | null; access_url?: string | null };
+type S = { code: string; total: number; payment_status: string; status: string; payment_url: string | null; access_url?: string | null; snap?: (SnapConfig & { token: string }) | null };
 
 /** Shown when the buyer returns from Midtrans (?order=CODE): waits for the payment notification. */
 export function PaymentReturn({ code }: { code: string }) {
@@ -37,7 +38,15 @@ export function PaymentReturn({ code }: { code: string }) {
       <p className="mt-2 text-slate-600">Pesanan <b>{s.code}</b> · {rupiah(s.total)}</p>
       <p className="mt-1 text-sm text-slate-500">{paid ? "Terima kasih! Penjual akan segera memproses pesananmu." : failed ? "Silakan buat pesanan baru atau hubungi penjual." : "Selesaikan pembayaran di halaman Midtrans. Halaman ini akan otomatis berubah setelah pembayaran diterima."}</p>
       {paid && s.access_url && <a href={s.access_url} className="mx-auto mt-6 flex h-11 w-fit items-center rounded-lg bg-emerald-600 px-6 font-semibold text-white">Akses produk sekarang</a>}
-      {!paid && !failed && s.payment_url && <a href={s.payment_url} className="mx-auto mt-6 flex h-11 w-fit items-center rounded-lg bg-brand-600 px-6 font-semibold text-white">Lanjutkan pembayaran</a>}
+      {!paid && !failed && (s.snap || s.payment_url) && (
+        <a
+          href={s.payment_url ?? "#"}
+          onClick={(e) => { if (!s.snap) return; e.preventDefault(); paySnap(s.snap, s.snap.token).catch(() => { if (s.payment_url) location.href = s.payment_url; }); }}
+          className="mx-auto mt-6 flex h-11 w-fit items-center rounded-lg bg-brand-600 px-6 font-semibold text-white"
+        >
+          Lanjutkan pembayaran
+        </a>
+      )}
     </div>
   );
 }

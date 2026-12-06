@@ -36,9 +36,9 @@ export const ENTERPRISE_TO = 3_500_000;
 export const CATALOG: Record<Track, Plan[]> = {
   marketplace: [
     { id: "gratis", name: "Gratis", tagline: "Validasi awal", monthly: 0, orders: 100, features: ["1 toko Shopee", "Rincian 20+ potongan Shopee", "HPP & laba dasar"] },
-    { id: "starter", name: "Starter", tagline: "Solo seller aktif", monthly: 79000, orders: 1500, features: ["2 toko Shopee", "HPP massal & profit per SKU", "Shopee Ads (+PPN)", "Stok master lintas toko", "Ekspor Excel / PDF"] },
-    { id: "bisnis", name: "Bisnis", tagline: "UMKM bertumbuh dengan tim kecil", monthly: 169000, orders: 10000, highlight: true, features: ["5 toko Shopee", "5 anggota tim (hak akses per peran)", "Pengeluaran & arus kas", "Inbox chat Shopee", "Semua fitur Starter"] },
-    { id: "pro", name: "Pro", tagline: "Seller skala menengah", monthly: 349000, orders: 30000, features: ["15 toko Shopee", "20 anggota tim", "Riset produk", "Prioritas sinkronisasi", "Semua fitur Bisnis"] },
+    { id: "starter", name: "Starter", tagline: "Solo seller aktif", monthly: 149000, orders: 1500, features: ["2 toko Shopee", "HPP massal & profit per SKU", "Shopee Ads (+PPN)", "Stok master lintas toko", "Ekspor Excel / PDF"] },
+    { id: "bisnis", name: "Bisnis", tagline: "UMKM bertumbuh dengan tim kecil", monthly: 289000, orders: 10000, highlight: true, features: ["5 toko Shopee", "5 anggota tim (hak akses per peran)", "Pengeluaran & arus kas", "Inbox chat Shopee", "Semua fitur Starter"] },
+    { id: "pro", name: "Pro", tagline: "Seller skala menengah", monthly: 439000, orders: 30000, features: ["10 toko Shopee", "10 anggota tim", "Riset produk", "Prioritas sinkronisasi", "Semua fitur Bisnis"] },
   ],
   social: [
     { id: "gratis", name: "Gratis", tagline: "Pemula jualan WA / IG", monthly: 0, orders: 50, features: ["1 link checkout & 1 landing page", "Cek ongkir otomatis & COD", "Watermark Pesanin"] },

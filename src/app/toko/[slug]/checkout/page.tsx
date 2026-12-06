@@ -10,6 +10,7 @@ import { api, ApiError, PAYMENT_LABEL, Rate, Region, rupiah } from "@/lib/api";
 import { getAttribution, getMetaIds } from "@/lib/attribution";
 import { Buyer, buyerHeaders, buyerToken, fontsHref, PublicStore, setBuyerToken, themeVars, unitPrice, useCart } from "@/lib/store";
 import { BankLogo, EPAYMENT_CHANNELS } from "@/components/organisms/features/product-editor/Step2Panels";
+import { paySnap, type SnapConfig } from "@/lib/midtrans";
 
 type Line = { product_id: number; name: string; variant: string | null; qty: number; price: number; image: string | null };
 type Quote = {
@@ -20,6 +21,8 @@ type Quote = {
 type Result = {
   order: { code: string; customer_name: string; items: Line[]; subtotal: number; discount: number; shipping_cost: number; cod_fee: number; total: number; payment_method: string; courier: string | null; courier_service: string | null };
   bank_accounts: { bank: string; number: string; holder: string }[]; payment_url: string | null; whatsapp_url: string | null; cod_confirm_chat: boolean;
+  /** E-Payment: Midtrans Snap popup on this page; payment_url (hosted page) is the fallback. */
+  snap?: (SnapConfig & { token: string }) | null;
 };
 
 const firstError = (e: unknown) => e instanceof ApiError ? Object.values(e.errors ?? {}).flat()[0] ?? e.message : "Terjadi kesalahan, coba lagi.";
@@ -106,7 +109,11 @@ function Checkout({ slug }: { slug: string }) {
       if (res.buyer_token) { setBuyerToken(slug, res.buyer_token); setBuyer({ id: 0, name: form.customer_name, phone: form.phone, email: form.email || null, since: null }); }
       setResult(res);
       window.scrollTo({ top: 0 });
-      if (res.payment_url) location.href = res.payment_url;
+      if (res.snap) {
+        // Pay in the Snap popup, then the order page (?order=CODE) shows the payment status.
+        try { await paySnap(res.snap, res.snap.token); location.href = `/toko/${slug}/checkout?order=${encodeURIComponent(res.order.code)}`; }
+        catch { if (res.payment_url) location.href = res.payment_url; }
+      } else if (res.payment_url) location.href = res.payment_url;
     } catch (e2) { setErr(firstError(e2)); } finally { setBusy(false); }
   };
 

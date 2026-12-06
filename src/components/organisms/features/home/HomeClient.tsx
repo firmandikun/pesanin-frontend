@@ -134,13 +134,16 @@ export function SegmentTabs() {
 const fmt = (n: number) => "Rp " + Math.round(n).toLocaleString("id-ID");
 const TRACK_LABEL: Record<Track, string> = { marketplace: "Seller Shopee", social: "Sosial Media & Web" };
 
-/** Copy per plan as written in the design (marketplace) and in the price list (social). */
+/**
+ * Fallback copy, used only while the live data loads or if the API is unreachable. The live description, feature
+ * lines and "Terpopuler" come from the database (Console → Paket & Fitur), same as the billing page.
+ */
 const PLAN_COPY: Record<Track, Record<string, { desc: string; features: (orders: string) => string[]; note: [string, string] }>> = {
   marketplace: {
     gratis: { desc: "Untuk menguji akurasi potongan & laba bersih pertama.", features: (o) => [`Maks. ${o} order/bln`, "1 Toko Shopee", "Baca 20+ potongan & HPP dasar"], note: ["Selamanya", "Tanpa kartu kredit"] },
-    starter: { desc: "Untuk solo seller aktif yang ingin berhenti rekap manual.", features: (o) => [`Maks. ${o} order/bln`, "2 Toko Shopee", "HPP massal & profit per SKU", "Pantau Shopee Ads (+PPN)", "Ekspor Excel & PDF"], note: ["Ditagih bulanan", "Bebas berhenti kapan saja"] },
-    bisnis: { desc: "Pilihan utama UMKM bertumbuh dengan tim operasional.", features: (o) => [`Maks. ${o} order/bln`, "5 Toko Shopee", "5 Anggota Tim (RBAC)", "Pencatatan Pengeluaran & Arus Kas", "Inbox Chat Shopee"], note: ["Selamanya", "Paling ideal untuk scale"] },
-    pro: { desc: "Untuk seller volume tinggi dengan banyak toko & anggota tim.", features: (o) => [`Maks. ${o} order/bln`, "15 Toko Shopee", "20 Anggota Tim", "Riset Produk & Prioritas Sinkronisasi", "Grup Support VIP"], note: ["Ditagih bulanan", "Kapasitas tinggi"] },
+    starter: { desc: "Untuk solo seller aktif yang ingin berhenti rekap manual.", features: (o) => [`Maks. ${o} order/bln`, "2 Toko Shopee", "HPP massal & profit per SKU", "Pantau Shopee Ads (+PPN)", "Ekspor Excel & PDF", "Dan lain-lainnya"], note: ["Ditagih bulanan", "Bebas berhenti kapan saja"] },
+    bisnis: { desc: "Pilihan utama UMKM bertumbuh dengan tim operasional.", features: (o) => [`Maks. ${o} order/bln`, "5 Toko Shopee", "5 Anggota Tim (hak akses per peran)", "Pencatatan Pengeluaran & Arus Kas", "Inbox Chat Shopee", "Dan lain-lainnya"], note: ["Selamanya", "Paling ideal untuk scale"] },
+    pro: { desc: "Untuk seller volume tinggi dengan banyak toko & anggota tim.", features: (o) => [`Maks. ${o} order/bln`, "10 Toko Shopee", "10 Anggota Tim", "Riset Produk & Prioritas Sinkronisasi", "Grup Support VIP", "Dan lain-lainnya"], note: ["Ditagih bulanan", "Kapasitas tinggi"] },
   },
   social: Object.fromEntries(CATALOG.social.map((p) => [p.id, {
     desc: `Untuk ${p.tagline.charAt(0).toLowerCase()}${p.tagline.slice(1)}.`,
@@ -158,15 +161,21 @@ export function PricingPlans() {
   const [track, setTrack] = useState<Track>("marketplace");
   const [yearly, setYearly] = useState(false);
   const [catalog, setCatalog] = useState(CATALOG);
+  /** Live copy per track/plan from the database; empty until /public/site answers. */
+  const [live, setLive] = useState<Record<string, { desc?: string; features?: string[] }>>({});
+  /** "Segera hadir" tracks (from the database config); Sosial Media & Web until it opens. */
+  const [soon, setSoon] = useState<string[]>(["social"]);
   const [discount, setDiscount] = useState(YEARLY_DISCOUNT);
   useEffect(() => {
     loadSiteConfig().then((s) => {
       if (!s?.pricing) return;
       setDiscount(s.pricing.yearly_discount);
+      if (s.pricing.coming_soon) setSoon(s.pricing.coming_soon);
       setCatalog((cur) => Object.fromEntries((Object.keys(cur) as Track[]).map((t) => [t, cur[t].map((p) => {
-        const live = s.pricing!.catalog[t]?.find((x) => x.id === p.id);
-        return live ? { ...p, name: live.name, monthly: live.monthly, orders: live.limits.orders ?? null } : p;
+        const l = s.pricing!.catalog[t]?.find((x) => x.id === p.id);
+        return l ? { ...p, name: l.name, monthly: l.monthly, orders: l.limits.orders ?? null, highlight: l.highlight ?? p.highlight } : p;
       })])) as typeof CATALOG);
+      setLive(Object.fromEntries((Object.keys(s.pricing.catalog) as Track[]).flatMap((t) => s.pricing!.catalog[t].map((x) => [`${t}:${x.id}`, { desc: x.desc, features: x.features }]))));
     });
   }, []);
   const perMonth = (m: number) => (yearly ? Math.floor((m * (100 - discount)) / 100 / 1000) * 1000 : m);
@@ -198,9 +207,14 @@ export function PricingPlans() {
       <div className="grid w-full items-start gap-[24px] sm:grid-cols-2 xl:grid-cols-4">
         {catalog[track].map((p) => {
           const copy = PLAN_COPY[track][p.id];
+          const l = live[`${track}:${p.id}`];
+          const desc = l?.desc || copy.desc;
+          const features = l?.features?.length ? l.features : copy.features((p.orders ?? 0).toLocaleString("id-ID"));
           const free = p.monthly === 0;
           const hl = !!p.highlight;
-          const note: [string, string] = yearly && !free ? ["Ditagih tahunan", `${fmt(perMonth(p.monthly) * 12)}/tahun`] : copy.note;
+          const note: [string, string] = free ? ["Gratis selamanya", "Tanpa kartu kredit"]
+            : yearly ? ["Ditagih tahunan", `${fmt(perMonth(p.monthly) * 12)}/tahun`]
+            : ["Ditagih bulanan", "Bisa berhenti kapan saja"];
           return (
             <div key={p.id} className={`flex flex-col overflow-clip rounded-[16px] bg-white ${p.id === "pro" ? "" : "self-stretch"} ${hl ? "shadow-[inset_0_0_0_1px_#fe551b]" : ""}`}>
               <div className="flex flex-col gap-[16px] p-[20px]">
@@ -208,14 +222,14 @@ export function PricingPlans() {
                   <p className={`text-[16px] font-semibold leading-[21px] ${INK}`}>{p.name}</p>
                   {hl && <span className="rounded-[20px] bg-[#fe551b] px-[8px] py-[6px] text-[12px] font-medium leading-[16px] tracking-[0.24px] text-white">Terpopuler</span>}
                 </div>
-                <p className={`text-[12px] leading-[16px] ${MUTED}`}>{copy.desc}</p>
+                <p className={`text-[12px] leading-[16px] ${MUTED}`}>{desc}</p>
               </div>
               <div className="flex flex-1 flex-col gap-[12px] p-[20px]">
                 <div className="flex items-center gap-[12px]">
                   <p className={`text-[14px] font-medium leading-[18px] ${INK}`}>TERMASUK</p>
                   <span className="h-px flex-1 bg-[#ededed]" />
                 </div>
-                {copy.features((p.orders ?? 0).toLocaleString("id-ID")).map((f) => (
+                {features.map((f) => (
                   <div key={f} className="flex items-start gap-[8px]">
                     <Check />
                     <p className={`flex-1 text-[14px] leading-[18px] ${INK}`}>{f}</p>
@@ -226,14 +240,21 @@ export function PricingPlans() {
                 <div className="flex items-center gap-[8px]">
                   <p className={`whitespace-nowrap text-[32px] font-bold leading-[42px] sm:leading-[47px] sm:text-[36px] ${INK}`}>{fmt(perMonth(p.monthly))}</p>
                   <p className={`whitespace-nowrap text-[12px] leading-[16px] ${MUTED}`}>/ bulan</p>
+                  {yearly && !free && <s className={`whitespace-nowrap text-[12px] leading-[16px] ${MUTED}`}>{fmt(p.monthly)}</s>}
                 </div>
                 <p className={`flex whitespace-nowrap text-[12px] leading-[16px] ${MUTED}`}>{note[0]}<span className="w-[18px] text-center" aria-hidden>•</span>{note[1]}</p>
               </div>
               <div className="px-[20px] pb-[20px]">
-                <Link href={`/register?track=${track}&plan=${p.id}${yearly && !free ? "&billing=yearly" : ""}`}
-                  className={`flex h-[42px] w-full items-center justify-center rounded-[20px] border border-[#efeeed] px-[16px] text-[14px] font-medium leading-[18px] transition ${hl ? "bg-[#fe551b] text-white hover:bg-[#e64a14]" : `bg-[#fafafa] ${INK} hover:bg-[#f1f0ef]`}`}>
-                  {free ? "Mulai Gratis" : "Coba Gratis 7 Hari"}
-                </Link>
+                {soon.includes(track) ? (
+                  <span aria-disabled className="flex h-[42px] w-full cursor-default items-center justify-center rounded-[20px] border border-[#efeeed] bg-[#fafafa] px-[16px] text-[14px] font-medium leading-[18px] text-[#9a9a9a]">
+                    Segera hadir
+                  </span>
+                ) : (
+                  <Link href={`/register?track=${track}&plan=${p.id}${yearly && !free ? "&billing=yearly" : ""}`}
+                    className={`flex h-[42px] w-full items-center justify-center rounded-[20px] border border-[#efeeed] px-[16px] text-[14px] font-medium leading-[18px] transition ${hl ? "bg-[#fe551b] text-white hover:bg-[#e64a14]" : `bg-[#fafafa] ${INK} hover:bg-[#f1f0ef]`}`}>
+                    {free ? "Mulai Gratis" : "Coba Gratis 7 Hari"}
+                  </Link>
+                )}
               </div>
             </div>
           );

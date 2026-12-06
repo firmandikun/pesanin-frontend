@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { askConfirm } from "@/components/molecules/Dialogs";
 import { Logo } from "@/components/atoms/Logo";
-import type { Billing, PlanInfo } from "@/components/organisms/features/billing/types";
+import type { Billing, Invoice, PlanInfo } from "@/components/organisms/features/billing/types";
+import { paySnap } from "@/lib/midtrans";
 import { api, ApiError, rupiah } from "@/lib/api";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { WaLink } from "@/components/organisms/features/marketing/Contact";
@@ -31,7 +32,38 @@ function Picker() {
   // Self-serve plans of the store's track (Enterprise goes through sales).
   const paid = (d?.plans ?? []).filter((p) => p.monthly > 0 && p.self_serve !== false);
   const free = d?.plans.find((p) => p.id === "gratis");
-  const pick = (p: PlanInfo) => router.push(`/settings/billing?buy=${p.id}&period=${period}`);
+  /**
+   * Pay right here: with Midtrans the invoice is created and the Snap popup opens on this page; as soon as the
+   * payment is confirmed the app unlocks and goes to the dashboard. Without Midtrans: the billing page's checkout.
+   */
+  const payInvoice = async (inv: Invoice) => {
+    if (!d?.midtrans || inv.method !== "midtrans") { router.push("/settings/billing"); return; }
+    const token = inv.snap_token ?? (await api<Invoice>(`/billing/invoices/${inv.id}/pay`, { method: "POST" })).snap_token;
+    if (!token) throw new Error("Link pembayaran belum tersedia. Coba lagi.");
+    const result = await paySnap(d.midtrans, token);
+    if (result === "error") throw new Error("Pembayaran gagal di Midtrans. Coba lagi atau pilih metode lain.");
+    if (result === "closed") return;
+    setError("");
+    for (let i = 0; i < 8; i++) {
+      const b = await api<Billing>("/billing");
+      setD(b);
+      if (b.invoices.find((x) => x.id === inv.id)?.status === "paid") {
+        if (user) setUser({ ...user, active_plan: b.plan as NonNullable<typeof user.active_plan>, subscription: b.subscription });
+        router.replace("/dashboard");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+    setError("Pembayaran sedang diproses. Selesaikan sesuai instruksi Midtrans (mis. transfer ke nomor VA); dashboard terbuka otomatis setelah pembayaran diterima.");
+  };
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true); setError("");
+    try { await f(); } catch (e) { setError(e instanceof ApiError || e instanceof Error ? e.message : "Pembayaran belum bisa dibuka."); }
+    finally { setBusy(false); }
+  };
+  const pick = (p: PlanInfo) => d?.midtrans
+    ? run(async () => payInvoice(await api<Invoice>("/billing/checkout", { method: "POST", json: { plan: p.id, billing: period } })))
+    : router.push(`/settings/billing?buy=${p.id}&period=${period}`);
 
   const stayFree = async () => {
     if (!(await askConfirm("Toko kamu pindah ke paket Gratis dengan batas 100 pesanan per bulan, 3 produk, dan 1 toko marketplace. Data lama tetap aman, dan kamu bisa upgrade kapan saja.", { title: "Lanjut dengan paket Gratis?", confirmLabel: "Pakai Gratis", danger: false }))) return;
@@ -87,7 +119,7 @@ function Picker() {
               <div className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
                 <Clock size={18} className="text-amber-600" />
                 <span className="flex-1 text-amber-900">Ada tagihan paket <b>{d?.plans.find((p) => p.id === unpaid.plan)?.name}</b> sebesar <b>{rupiah(unpaid.total)}</b> yang menunggu pembayaran.</span>
-                <Link href="/settings/billing" className="rounded-lg bg-amber-500 px-4 py-2 font-semibold text-white hover:bg-amber-600">Bayar tagihan</Link>
+                <button disabled={busy} onClick={() => run(() => payInvoice(unpaid))} className="rounded-lg bg-amber-500 px-4 py-2 font-semibold text-white hover:bg-amber-600 disabled:opacity-60">{busy ? "Membuka…" : "Bayar tagihan"}</button>
               </div>
             )}
 
@@ -104,27 +136,28 @@ function Picker() {
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {!d && [0, 1, 2].map((n) => <div key={n} className="h-[420px] animate-pulse rounded-2xl bg-white" />)}
               {paid.map((p) => {
-                const popular = p.id === "bisnis";
+                const popular = p.highlight;
                 const perMonth = period === "yearly" ? Math.round(p.yearly / 12) : p.monthly;
-                const lines = [num(p.limits.orders, "pesanan/bulan"), num(p.limits.products, "produk"), num(p.limits.landing_pages, "landing page"), num(p.limits.team, "anggota tim"), num(p.limits.research, "riset pasar/hari"), p.limits.domains ? num(p.limits.domains, "custom domain") : null].filter(Boolean) as string[];
                 return (
-                  <div key={p.id} className={`relative flex flex-col rounded-2xl bg-white p-6 ${popular ? "shadow-xl shadow-brand-500/10 ring-2 ring-brand-500" : "border border-slate-200"}`}>
-                    {popular && <span className="absolute -top-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-brand-500 px-3 py-1 text-xs font-bold text-white"><Star size={12} />Paling Populer</span>}
-                    <h3 className="text-lg font-bold text-navy">{p.name}</h3>
-                    <p className="mt-1 text-sm text-slate-500">Sampai dengan {p.limits.orders === null ? "tanpa batas" : p.limits.orders.toLocaleString("id-ID")} pesanan per bulan</p>
-                    <p className="mt-5"><span className="text-3xl font-extrabold text-navy">{rupiah(perMonth)}</span><span className="text-sm text-slate-500">/bulan</span></p>
-                    <p className="h-5 text-xs text-slate-500">{period === "yearly" ? `${rupiah(p.yearly)} ditagih tahunan` : "Ditagih bulanan, berhenti kapan saja"}</p>
-                    <button onClick={() => pick(p)} className={`mt-5 flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition ${popular ? "bg-brand-500 text-white hover:bg-brand-600" : "border border-slate-200 text-navy hover:border-brand-500 hover:text-brand-600"}`}>
+                  <div key={p.id} className={`flex flex-col rounded-2xl border bg-white p-6 ${popular ? "border-brand-400" : "border-slate-200"}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-lg font-semibold text-slate-900">{p.name}</h3>
+                      {popular && <span className="text-xs font-semibold text-brand-600">Paling banyak dipilih</span>}
+                    </div>
+                    <p className="mt-1 min-h-[40px] text-sm leading-snug text-slate-500">{p.desc}</p>
+                    <p className="mt-5 flex items-baseline gap-1"><span className="text-3xl font-bold tabular-nums text-slate-900">{rupiah(perMonth)}</span><span className="text-sm text-slate-500">/bulan</span></p>
+                    <p className="h-5 text-xs text-slate-500">{period === "yearly" ? <><s className="text-slate-400">{rupiah(p.monthly)}</s> · ditagih {rupiah(p.yearly)}/tahun</> : "Ditagih bulanan, berhenti kapan saja"}</p>
+                    <button disabled={busy} onClick={() => pick(p)} className={`mt-5 flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition disabled:opacity-60 ${popular ? "bg-brand-500 text-white hover:bg-brand-600" : "border border-slate-300 text-slate-800 hover:bg-slate-50"}`}>
                       Pilih {p.name}<ArrowRight size={16} />
                     </button>
                     <ul className="mt-6 space-y-2.5 border-t border-slate-100 pt-5 text-sm text-slate-600">
-                      {lines.map((l) => <li key={l} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-500" />{l}</li>)}
+                      {p.features.map((l) => <li key={l} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-brand-500" />{l}</li>)}
                     </ul>
                   </div>
                 );
               })}
             </div>
-            {d && <p className="mt-4 text-center text-xs text-slate-500">Harga belum termasuk PPN {d.tax_percent}%. Pembayaran manual via Virtual Account, QRIS, atau e-wallet, tanpa auto-debit.</p>}
+            {d && <p className="mt-4 text-center text-xs text-slate-500">Harga belum termasuk PPN {d.tax_percent}%. Bayar lewat {d.midtrans ? "Midtrans: QRIS, Virtual Account, GoPay, ShopeePay, atau kartu kredit" : "Virtual Account, QRIS, atau e-wallet"}, tanpa auto-debit.</p>}
 
             {error && <p className="mx-auto mt-6 max-w-3xl rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 

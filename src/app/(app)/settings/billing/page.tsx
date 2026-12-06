@@ -1,31 +1,40 @@
 "use client";
-import { AlertTriangle, ArrowUpRight, Building2, Check, Clock, Crown, Eye, Megaphone, Minus, Receipt, Star, Store } from "lucide-react";
+import { AlertTriangle, Building2, Check, Clock, Eye, Loader2, Megaphone, Receipt, Store } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckoutDialog, InvoiceDialog, PayDialog } from "@/components/organisms/features/billing/Dialogs";
-import { Billing, FEATURE_LABEL, fmtDay, Invoice, INVOICE_STATUS, LIMIT_LABEL, METHOD, otherTrack, PlanInfo, Track, TRACK_SHORT, yearlyOf } from "@/components/organisms/features/billing/types";
+import { Billing, fmtDay, Invoice, INVOICE_STATUS, LIMIT_LABEL, METHOD, otherTrack, PlanInfo, Track, TRACK_SHORT, yearlyOf } from "@/components/organisms/features/billing/types";
 import { WaLink } from "@/components/organisms/features/marketing/Contact";
-import { EmptyState, PageHead, Panel, Toggle } from "@/components/organisms/features/kit";
-import { api, rupiah } from "@/lib/api";
+import { EmptyState, PageHead, Toggle } from "@/components/organisms/features/kit";
+import { api, ApiError, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { paySnap } from "@/lib/midtrans";
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number | null }) {
   const pct = limit === null ? 0 : limit === 0 ? 100 : Math.min(100, (used / limit) * 100);
-  const tone = limit === null ? "bg-emerald-500" : pct >= 100 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-brand-500";
+  const tone = pct >= 100 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-slate-800";
   return (
     <div>
       <div className="flex items-baseline justify-between text-sm">
         <span className="text-slate-600">{label}</span>
-        <span className="font-semibold text-navy">{used.toLocaleString("id-ID")}<span className="font-normal text-slate-400"> / {limit === null ? "∞" : limit.toLocaleString("id-ID")}</span></span>
+        <span className="tabular-nums text-slate-800">{used.toLocaleString("id-ID")}<span className="text-slate-400"> / {limit === null ? "tanpa batas" : limit.toLocaleString("id-ID")}</span></span>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-        <div className={`h-full rounded-full transition-[width] duration-700 ease-out ${tone}`} style={{ width: limit === null ? "100%" : `${Math.max(pct, used ? 3 : 0)}%`, opacity: limit === null ? 0.25 : 1 }} />
-      </div>
+      {limit !== null && (
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }} />
+        </div>
+      )}
     </div>
   );
 }
 
-const limitText = (v: number | null, unit: string) => (v === null ? `${unit} tanpa batas` : v === 0 ? null : `${v.toLocaleString("id-ID")} ${unit}`);
+const Seg = <T extends string>({ value, options, onChange }: { value: T; options: [T, React.ReactNode][]; onChange: (v: T) => void }) => (
+  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+    {options.map(([k, label]) => (
+      <button key={k} type="button" onClick={() => onChange(k)} className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition ${value === k ? "bg-slate-900 font-semibold text-white" : "text-slate-600 hover:text-slate-900"}`}>{label}</button>
+    ))}
+  </div>
+);
 
 export default function BillingPage() {
   const [d, setD] = useState<Billing | null>(null);
@@ -35,6 +44,8 @@ export default function BillingPage() {
   const [addon, setAddon] = useState(false);
   const [pay, setPay] = useState<Invoice | null>(null);
   const [view, setView] = useState<Invoice | null>(null);
+  const [paying, setPaying] = useState<number | null>(null);
+  const [notice, setNotice] = useState<{ tone: "ok" | "warn" | "err"; text: string } | null>(null);
   const { user, setUser } = useAuth();
   const params = useSearchParams();
   const opened = useRef(false);
@@ -45,6 +56,7 @@ export default function BillingPage() {
     setAddon((a) => a || b.addon);
     // Keep the header plan badge and the trial/lock state in sync after a payment.
     if (user && (user.active_plan !== b.plan || user.subscription?.status !== b.subscription.status)) setUser({ ...user, active_plan: b.plan as NonNullable<typeof user.active_plan>, subscription: b.subscription });
+    return b;
   }), [user, setUser]);
   useEffect(() => { load(); }, [load]);
   // Arriving from the plan picker (/langganan): open checkout for the chosen plan right away.
@@ -55,19 +67,42 @@ export default function BillingPage() {
     const p = d.plans.find((x) => x.id === want && x.monthly > 0);
     if (p) { const per = params.get("period"); if (per === "monthly" || per === "yearly") setPeriod(per); setBuy(p); }
   }, [d, params]);
+
+  /**
+   * Pay an invoice: Midtrans Snap popup when Pesanin's Midtrans is configured, otherwise the old payment-code
+   * dialog. After the popup the page re-reads the billing a few times: the plan turns active as soon as Midtrans
+   * confirms the payment (notification, or the status check the billing endpoint does).
+   */
+  const payInvoice = async (inv: Invoice) => {
+    if (!d?.midtrans || inv.method !== "midtrans") { setPay(inv); return; }
+    setPaying(inv.id); setNotice(null);
+    try {
+      const token = inv.snap_token ?? (await api<Invoice>(`/billing/invoices/${inv.id}/pay`, { method: "POST" })).snap_token;
+      if (!token) throw new Error("Link pembayaran belum tersedia.");
+      const result = await paySnap(d.midtrans, token);
+      if (result === "success" || result === "pending") {
+        setNotice({ tone: "ok", text: result === "success" ? "Pembayaran diterima. Paket diaktifkan dalam beberapa detik." : "Menunggu pembayaran. Selesaikan sesuai instruksi Midtrans (mis. transfer ke nomor VA); paket aktif otomatis setelah dibayar." });
+        for (let i = 0; i < 6; i++) {
+          const b = await load();
+          if (b.invoices.find((x) => x.id === inv.id)?.status === "paid") { setNotice({ tone: "ok", text: `Pembayaran lunas. Paket ${b.effective.name} sudah aktif.` }); break; }
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+      } else if (result === "error") {
+        setNotice({ tone: "err", text: "Pembayaran gagal di Midtrans. Coba lagi atau pilih metode lain." });
+      }
+    } catch (e) {
+      setNotice({ tone: "err", text: e instanceof ApiError || e instanceof Error ? e.message : "Pembayaran belum bisa dibuka." });
+    } finally {
+      setPaying(null);
+    }
+  };
+
   if (!d) return <div className="py-24 text-center text-sm text-slate-400">Memuat paket…</div>;
 
   const current = d.plans.find((p) => p.id === d.plan)!;
   const vt: Track = viewTrack ?? d.track;
   const limits = d.effective.limits;
-  const priceOf = (p: PlanInfo) => p.monthly + (addon ? p.addon_monthly ?? 0 : 0);
-  // With the add-on a plan gets the higher quota of both tracks and the features of both.
-  const withAddon = (p: PlanInfo): PlanInfo => {
-    const o = addon && p.monthly ? d.catalog[otherTrack(vt)].find((x) => x.id === p.id) : undefined;
-    if (!o) return p;
-    const limits = Object.fromEntries(Object.entries(p.limits).map(([k, v]) => { const w = (o.limits as Record<string, number | null | undefined>)[k]; return [k, v === null || w === null ? null : Math.max(v ?? 0, w ?? 0)]; })) as PlanInfo["limits"];
-    return { ...p, limits, features: [...new Set([...p.features, ...o.features])] };
-  };
+  const priceOf = (p: PlanInfo) => p.monthly + (addon && d.addon_on_sale ? p.addon_monthly ?? 0 : 0);
   const paidMonthly = d.effective.monthly + (d.addon && d.plan !== "enterprise" ? current.addon_monthly ?? 0 : 0);
   const switchFree = async (t: Track) => { await api("/billing/track", { method: "PUT", json: { track: t } }); load(); };
   const unpaid = d.invoices.find((i) => i.status === "unpaid");
@@ -75,162 +110,180 @@ export default function BillingPage() {
   const total = d.billing === "yearly" ? 365 : d.billing === "trial" ? d.trial_days : 30;
   const toggleRenew = async (v: boolean) => { setD({ ...d, auto_renew: v }); await api("/billing/auto-renew", { method: "PUT", json: { auto_renew: v } }); };
   const near = LIMIT_LABEL.filter(([k]) => { const l = limits[k]; return l != null && l > 0 && (d.usage[k] ?? 0) / l >= 0.8; });
+  const planName = (id: string) => d.plans.find((p) => p.id === id)?.name ?? id;
+  // "Segera hadir": a track not on sale yet (a store already on it can still renew).
+  const soon = (t: Track) => (d.coming_soon ?? []).includes(t) && d.track !== t;
 
   return (
     <div className="space-y-5">
       <PageHead title="Paket & Tagihan" tutorial={false} crumbs={[["Settings"], ["Paket & Tagihan"]]} />
 
+      {notice && (
+        <p className={`rounded-xl px-4 py-3 text-sm ${notice.tone === "ok" ? "bg-emerald-50 text-emerald-800" : notice.tone === "warn" ? "bg-amber-50 text-amber-800" : "bg-rose-50 text-rose-700"}`}>{notice.text}</p>
+      )}
       {unpaid && (
-        <div className="surface flex flex-wrap items-center gap-4 border-amber-200 bg-amber-50/60 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600"><Clock size={20} /></span>
-          <div className="flex-1 text-sm">
-            <b className="text-navy">Tagihan paket {d.plans.find((p) => p.id === unpaid.plan)?.name} menunggu pembayaran</b>
-            <p className="text-slate-600">{rupiah(unpaid.total)} via {METHOD[unpaid.method]?.label} · bayar sebelum {new Date(unpaid.due_at).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <Clock size={18} className="shrink-0 text-amber-600" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold text-slate-800">Tagihan {planName(unpaid.plan)} menunggu pembayaran · {rupiah(unpaid.total)}</p>
+            <p className="text-slate-600">{unpaid.method === "midtrans" ? "QRIS, Virtual Account, atau e-wallet" : METHOD[unpaid.method]?.label} · bayar sebelum {new Date(unpaid.due_at).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
           </div>
-          <button onClick={() => setPay(unpaid)} className="h-10 rounded-lg bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600">Bayar sekarang</button>
+          <button onClick={() => payInvoice(unpaid)} disabled={paying !== null} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60">
+            {paying === unpaid.id && <Loader2 size={15} className="animate-spin" />}Bayar sekarang
+          </button>
         </div>
       )}
       {d.subscription.status === "expired" && (
-        <div className="surface flex items-center gap-3 border-rose-200 bg-rose-50/60 p-4 text-sm text-rose-700"><AlertTriangle size={18} className="shrink-0" />{d.subscription.reason === "trial" ? "Masa trial sudah berakhir." : "Masa paket dan masa tenggang sudah berakhir."} Dashboard dikunci sampai kamu memilih paket di bawah ini. Data kamu tetap tersimpan.</div>
+        <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"><AlertTriangle size={18} className="mt-0.5 shrink-0" />{d.subscription.reason === "trial" ? "Masa trial sudah berakhir." : "Masa paket dan masa tenggang sudah berakhir."} Dashboard dikunci sampai kamu memilih paket di bawah. Data kamu tetap tersimpan.</div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
-        <section className="relative overflow-hidden rounded-2xl bg-navy p-6 text-white">
-          <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand-500/25 blur-3xl" />
-          <div className="relative">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm text-navy-200"><Crown size={16} className="text-brand-400" />Paket aktif</span>
-              {d.billing && <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">{d.billing === "trial" ? `Trial ${d.trial_days} hari` : d.billing === "yearly" ? "Tahunan" : "Bulanan"}</span>}
+      {/* Paket kamu + pemakaian */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Paket kamu</p>
+              <h2 className="mt-1 text-2xl font-bold text-slate-900">{d.effective.name} <span className="text-base font-medium text-slate-500">· {TRACK_SHORT[d.track]}{d.addon ? ` + ${TRACK_SHORT[otherTrack(d.track)]}` : ""}</span></h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                {d.billing === "trial" ? `Trial ${d.trial_days} hari, semua fitur Bisnis terbuka` : paidMonthly ? `${rupiah(d.billing === "yearly" ? yearlyOf(paidMonthly, d.yearly_discount) : paidMonthly)} per ${d.billing === "yearly" ? "tahun" : "bulan"} · belum termasuk PPN` : "Gratis"}
+              </p>
             </div>
-            <h2 className="mt-2 text-[34px] font-extrabold tracking-tight">{d.effective.name}</h2>
-            <p className="text-sm font-semibold text-brand-300">{d.tracks[d.track]}</p>
-            <p className="text-navy-200">{d.billing === "trial" ? "Gratis selama masa trial, semua fitur Bisnis terbuka" : paidMonthly ? `${rupiah(d.billing === "yearly" ? yearlyOf(paidMonthly, d.yearly_discount) : paidMonthly)} / ${d.billing === "yearly" ? "tahun" : "bulan"}` : "Gratis selamanya"}</p>
+            {d.billing && d.billing !== "trial" && <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">{d.billing === "yearly" ? "Tahunan" : "Bulanan"}</span>}
+          </div>
 
-            {d.expires_at && daysLeft !== null ? (
-              <div className="mt-6">
-                <div className="flex justify-between text-sm"><span className="text-navy-200">{d.billing === "trial" ? "Trial berakhir" : d.auto_renew ? "Diperpanjang" : "Berakhir"} {fmtDay(d.expires_at)}</span><b>{daysLeft} hari lagi</b></div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, (daysLeft / total) * 100)}%` }} /></div>
-                {d.billing === "trial" ? <p className="mt-5 rounded-xl bg-white/[.06] px-4 py-3 text-sm text-navy-100">Setelah trial berakhir, dashboard dikunci sampai kamu memilih paket. Tidak ada tagihan otomatis.</p> : <label className="mt-5 flex items-center justify-between gap-4 rounded-xl bg-white/[.06] px-4 py-3 text-sm">
-                  <span><b className="block">Perpanjang otomatis</b><span className="text-navy-200">Tagihan baru dibuat 3 hari sebelum masa aktif habis</span></span>
-                  <Toggle checked={d.auto_renew} onChange={toggleRenew} />
-                </label>}
-              </div>
-            ) : (
-              <p className="mt-6 rounded-xl bg-white/[.06] p-4 text-sm text-navy-100">Upgrade untuk custom domain, follow up otomatis, tanpa watermark, dan kuota pesanan lebih besar.</p>
-            )}
-            <div className="mt-6 flex flex-wrap gap-2">
-              {current.monthly > 0 && current.self_serve && <button onClick={() => { setViewTrack(d.track); setAddon(d.addon); setBuy(current); }} className="h-10 rounded-lg bg-white px-5 text-sm font-bold text-navy hover:bg-navy-50">{d.billing === "trial" ? `Langganan ${current.name}` : "Perpanjang"}</button>}
-              <a href="#paket" className="flex h-10 items-center gap-1.5 rounded-lg bg-brand-500 px-5 text-sm font-bold text-white hover:bg-brand-400">{current.rank < 3 ? "Upgrade paket" : "Lihat paket"}<ArrowUpRight size={16} /></a>
+          {d.expires_at && daysLeft !== null && (
+            <div className="mt-5">
+              <div className="flex justify-between text-sm"><span className="text-slate-500">{d.billing === "trial" ? "Trial berakhir" : d.auto_renew ? "Diperpanjang" : "Berakhir"} {fmtDay(d.expires_at)}</span><span className="font-semibold text-slate-800">{daysLeft} hari lagi</span></div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, (daysLeft / total) * 100)}%` }} /></div>
             </div>
+          )}
+          {d.billing === "trial" ? (
+            <p className="mt-4 text-sm text-slate-500">Setelah trial berakhir, dashboard dikunci sampai kamu memilih paket. Tidak ada tagihan otomatis.</p>
+          ) : d.expires_at ? (
+            <label className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-4 text-sm">
+              <span><span className="block font-medium text-slate-800">Perpanjang otomatis</span><span className="text-slate-500">Tagihan baru dibuat 3 hari sebelum masa aktif habis</span></span>
+              <Toggle checked={d.auto_renew} onChange={toggleRenew} />
+            </label>
+          ) : null}
+          <div className="mt-5 flex flex-wrap gap-2">
+            {current.monthly > 0 && current.self_serve && (
+              <button onClick={() => { setViewTrack(d.track); setAddon(d.addon); setBuy(current); }} className="h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800">{d.billing === "trial" ? `Langganan ${current.name}` : "Perpanjang"}</button>
+            )}
+            <a href="#paket" className="flex h-10 items-center rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">{current.rank < 3 ? "Bandingkan & upgrade" : "Lihat paket"}</a>
           </div>
         </section>
 
-        <Panel className="p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-navy">Pemakaian</h2>
-            <span className="text-xs text-slate-500">Reset tiap tanggal 1</span>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-semibold text-slate-900">Pemakaian</h2>
+            <span className="text-xs text-slate-400">Pesanan dihitung ulang tiap tanggal 1</span>
           </div>
-          <div className="mt-5 space-y-4">
+          <div className="mt-4 space-y-3.5">
             {LIMIT_LABEL.filter(([k]) => limits[k] !== 0 || (d.usage[k] ?? 0) > 0).map(([k, l]) => <Meter key={k} label={l} used={d.usage[k] ?? 0} limit={limits[k] ?? null} />)}
           </div>
           {near.length > 0 && (
-            <p className="mt-5 flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-700"><AlertTriangle size={15} className="shrink-0" />{near.map(([, l]) => l).join(", ")} hampir mencapai batas paket. Pesanan pembeli tetap diterima walau kuota habis.</p>
+            <p className="mt-4 flex gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800"><AlertTriangle size={14} className="mt-px shrink-0" />{near.map(([, l]) => l).join(", ")} hampir mencapai batas paket. Pesanan pembeli tetap diterima walau kuota habis.</p>
           )}
-        </Panel>
+        </section>
       </div>
 
-      <section id="paket" className="scroll-mt-24">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-navy">Pilih paket</h2>
-          <div className="flex items-center gap-1 rounded-full bg-white p-1">
-            {(["marketplace", "social"] as const).map((t) => {
-              const Icon = t === "marketplace" ? Store : Megaphone;
-              return <button key={t} onClick={() => setViewTrack(t)} className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${vt === t ? "bg-brand-500 text-white" : "text-slate-600 hover:text-navy"}`}><Icon size={14} />{TRACK_SHORT[t]}{d.track === t && <span className="text-[10px] opacity-80">(jalurmu)</span>}</button>;
-            })}
+      {/* Pilih paket: the same plans, copy and prices as the website (database) */}
+      <section id="paket" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-slate-900">Pilih paket</h2>
+            <p className="text-sm text-slate-500">Harga belum termasuk PPN {d.tax_percent}%.</p>
           </div>
-          <div className="flex items-center gap-1 rounded-full bg-white p-1">
-            {(["monthly", "yearly"] as const).map((p) => (
-              <button key={p} onClick={() => setPeriod(p)} className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${period === p ? "bg-navy text-white" : "text-slate-600 hover:text-navy"}`}>
-                {p === "yearly" ? `Tahunan · hemat ${d.yearly_discount}%` : "Bulanan"}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-2">
+            <Seg value={vt} onChange={setViewTrack} options={[["marketplace", <><Store size={14} />Seller Shopee</>], ["social", <><Megaphone size={14} />Sosial Media & Web</>]]} />
+            <Seg value={period} onChange={setPeriod} options={[["monthly", "Bulanan"], ["yearly", <>Tahunan <span className={`text-xs ${period === "yearly" ? "text-white/70" : "text-brand-600"}`}>−{d.yearly_discount}%</span></>]]} />
           </div>
         </div>
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-white p-3 text-sm">
-          <label className="flex flex-1 items-start gap-2">
+
+        {d.addon_on_sale && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm">
+          <label className="flex items-start gap-2.5">
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-500" checked={addon} onChange={(e) => setAddon(e.target.checked)} />
-            <span><b className="text-navy">Tambah jalur {TRACK_SHORT[otherTrack(vt)]} (add-on, hemat {d.addon_discount}%)</b>
-              <span className="block text-xs text-slate-500">Jualan di Shopee sekaligus Meta Ads / WhatsApp? Buka modul & kuota kedua jalur dalam satu paket.</span></span>
+            <span><span className="font-medium text-slate-800">Tambah jalur {TRACK_SHORT[otherTrack(vt)]}</span> <span className="text-slate-500">· add-on hemat {d.addon_discount}%, untuk yang jualan di Shopee sekaligus Meta Ads / WhatsApp</span></span>
           </label>
-          {vt !== d.track && ["free", "trial"].includes(d.subscription.status) && (
-            <button onClick={() => switchFree(vt)} className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-navy hover:border-brand-500">Pakai jalur {TRACK_SHORT[vt]} sekarang</button>
+          {vt !== d.track && ["free", "trial"].includes(d.subscription.status) && !soon(vt) && (
+            <button onClick={() => switchFree(vt)} className="text-xs font-semibold text-brand-600 hover:underline">Pakai jalur {TRACK_SHORT[vt]} sekarang</button>
           )}
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {d.catalog[vt].filter((x) => x.id !== "enterprise").map(withAddon).map((p) => {
+        </div>}
+        {soon(vt) && (
+          <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600"><span className="font-medium text-slate-800">{d.tracks[vt]} segera hadir.</span> Harga & fitur di bawah sebagai gambaran; paketnya belum bisa dibeli.</p>
+        )}
+
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {d.catalog[vt].filter((x) => x.id !== "enterprise").map((p) => {
             const isCurrent = p.id === d.plan && vt === d.track && (d.addon === addon || !p.monthly);
-            const price = period === "yearly" ? yearlyOf(priceOf(p), d.yearly_discount) / 12 : priceOf(p);
-            const lines = [limitText(p.limits.orders, "pesanan/bln"), limitText(p.limits.shops ?? 0, "toko marketplace"), limitText(p.limits.products, "produk"), limitText(p.limits.landing_pages, "landing page"), limitText(p.limits.domains, "custom domain"), limitText(p.limits.team, "anggota tim"), limitText(p.limits.research, "riset pasar/hari")].filter(Boolean) as string[];
-            const cta = isCurrent ? (p.monthly ? "Perpanjang" : "Paket saat ini") : p.rank > current.rank ? `Upgrade ke ${p.name}` : p.monthly ? `Pindah ke ${p.name}` : "Paket dasar";
+            const monthly = priceOf(p);
+            const perMonth = period === "yearly" && monthly ? yearlyOf(monthly, d.yearly_discount) / 12 : monthly;
+            const cs = soon(vt);
+            const cta = cs ? "Segera hadir" : isCurrent ? (p.monthly ? "Perpanjang" : "Paket saat ini") : p.rank > current.rank ? `Upgrade ke ${p.name}` : p.monthly ? `Pindah ke ${p.name}` : "Paket dasar";
             return (
-              <div key={p.id} className={`surface surface-hover relative flex flex-col p-5 ${isCurrent ? "ring-2 ring-brand-500" : ""}`}>
-                {isCurrent && <span className="absolute -top-2.5 left-5 rounded-full bg-brand-500 px-2.5 py-0.5 text-[11px] font-bold text-white">Paket kamu</span>}
-                {p.id === "bisnis" && !isCurrent && <span className="absolute -top-2.5 left-5 flex items-center gap-1 rounded-full bg-navy px-2.5 py-0.5 text-[11px] font-bold text-white"><Star size={11} />Populer</span>}
-                <h3 className="font-bold text-navy">{p.name}</h3>
-                <p className="mt-2"><span className="text-2xl font-extrabold text-navy">{rupiah(Math.round(price))}</span><span className="text-sm text-slate-500">/bln</span></p>
-                <p className="h-4 text-xs text-slate-500">{p.monthly && period === "yearly" ? `${rupiah(yearlyOf(priceOf(p), d.yearly_discount))} per tahun` : addon && p.monthly ? `termasuk add-on ${rupiah(p.addon_monthly ?? 0)}` : ""}</p>
-                <ul className="mt-4 flex-1 space-y-2 text-sm">
-                  {lines.map((l) => <li key={l} className="flex gap-2 text-slate-600"><Check size={16} className="mt-0.5 shrink-0 text-emerald-500" />{l}</li>)}
-                  {Object.entries(FEATURE_LABEL).map(([k, l]) => (
-                    <li key={k} className={`flex gap-2 ${p.features.includes(k) ? "text-slate-600" : "text-slate-300"}`}>
-                      {p.features.includes(k) ? <Check size={16} className="mt-0.5 shrink-0 text-emerald-500" /> : <Minus size={16} className="mt-0.5 shrink-0" />}{l}
-                    </li>
-                  ))}
-                </ul>
-                <button disabled={!p.monthly} onClick={() => setBuy(p)}
-                  className={`mt-5 h-10 rounded-lg text-sm font-bold transition disabled:cursor-default ${!p.monthly ? "bg-slate-100 text-slate-400" : p.rank > current.rank ? "bg-brand-500 text-white hover:bg-brand-600" : "border border-slate-200 text-navy hover:border-brand-500 hover:text-brand-600"}`}>
+              <div key={p.id} className={`flex flex-col rounded-xl border p-5 ${isCurrent ? "border-slate-900" : p.highlight ? "border-brand-400" : "border-slate-200"}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold text-slate-900">{p.name}</h3>
+                  {isCurrent ? <span className="text-xs font-semibold text-slate-900">Paket kamu</span> : p.highlight ? <span className="text-xs font-semibold text-brand-600">Paling banyak dipilih</span> : null}
+                </div>
+                <p className="mt-1 min-h-[40px] text-sm leading-snug text-slate-500">{p.desc}</p>
+                <p className="mt-4 flex items-baseline gap-1">
+                  <span className="text-2xl font-bold tabular-nums text-slate-900">{rupiah(Math.round(perMonth))}</span>
+                  <span className="text-sm text-slate-500">/bulan</span>
+                </p>
+                <p className="min-h-[16px] text-xs text-slate-500">
+                  {!monthly ? "Gratis selamanya" : period === "yearly" ? <><s className="text-slate-400">{rupiah(monthly)}</s> · ditagih {rupiah(yearlyOf(monthly, d.yearly_discount))}/tahun</> : addon ? `Termasuk add-on ${rupiah(p.addon_monthly ?? 0)}` : "Ditagih bulanan"}
+                </p>
+                <button disabled={!p.monthly || cs} onClick={() => setBuy(p)}
+                  className={`mt-4 h-10 rounded-lg text-sm font-semibold transition disabled:cursor-default ${!p.monthly || cs ? "bg-slate-100 text-slate-400" : p.rank > current.rank || (p.highlight && !isCurrent) ? "bg-brand-500 text-white hover:bg-brand-600" : "border border-slate-300 text-slate-800 hover:bg-slate-50"}`}>
                   {cta}
                 </button>
+                <ul className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm text-slate-600">
+                  {p.features.map((f) => <li key={f} className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-brand-500" />{f}</li>)}
+                  {addon && d.addon_on_sale && p.monthly > 0 && <li className="flex gap-2 font-medium text-slate-800"><Check size={15} className="mt-0.5 shrink-0 text-brand-500" />Plus jalur {TRACK_SHORT[otherTrack(vt)]}</li>}
+                </ul>
               </div>
             );
           })}
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-navy p-5 text-white">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10"><Building2 size={22} /></span>
-          <div className="flex-1">
-            <b className="text-lg">Enterprise {d.plan === "enterprise" && <span className="ml-2 rounded-full bg-brand-500 px-2 py-0.5 text-[11px]">Paket kamu</span>}</b>
-            <p className="text-sm text-white/75">50.000 – 100.000+ pesanan/bln · toko, tim & domain tanpa batas · kedua jalur · Agentic penuh · SLA & grup support VIP. Mulai Rp1,5 jt – Rp3,5 jt+/bulan, kontrak tahunan.</p>
+
+        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 p-4">
+          <Building2 size={20} className="shrink-0 text-slate-500" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold text-slate-900">Enterprise{d.plan === "enterprise" && <span className="ml-2 text-xs font-semibold text-brand-600">Paket kamu</span>}</p>
+            <p className="text-slate-500">{d.catalog[vt].find((x) => x.id === "enterprise")?.desc} Pesanan, toko & tim tanpa batas, kedua jalur, kontrak tahunan.</p>
           </div>
-          <WaLink text="Halo tim Pesanin, saya mau jadwalkan demo & audit sistem untuk paket Enterprise" target="_blank" rel="noopener noreferrer" className="flex h-10 items-center rounded-lg bg-white px-5 text-sm font-bold text-navy hover:bg-white/90">Jadwalkan Demo</WaLink>
+          <WaLink text="Halo tim Pesanin, saya mau jadwalkan demo & audit sistem untuk paket Enterprise" target="_blank" rel="noopener noreferrer" className="flex h-10 items-center rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50">Hubungi tim</WaLink>
         </div>
-        <p className="mt-3 text-xs text-slate-500">Harga belum termasuk PPN {d.tax_percent}%. Pelanggan lama tetap membayar harga lama sampai masa aktifnya habis; harga baru berlaku di tagihan berikutnya.</p>
+        <p className="mt-3 text-xs text-slate-400">Pelanggan lama tetap membayar harga lama sampai masa aktifnya habis; harga baru berlaku di tagihan berikutnya.</p>
       </section>
 
-      <Panel>
-        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-brand-600"><Receipt size={16} /></span>
-          <h2 className="flex-1 text-[17px] font-semibold text-slate-800">Riwayat tagihan</h2>
+      {/* Riwayat tagihan */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4">
+          <Receipt size={16} className="text-slate-400" />
+          <h2 className="font-semibold text-slate-900">Riwayat tagihan</h2>
         </div>
         {d.invoices.length === 0 ? <EmptyState text="Belum ada tagihan" sub="Tagihan muncul di sini setelah kamu memilih paket berbayar." variant="money" /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
-              <thead><tr className="text-left text-xs uppercase tracking-wide text-slate-500">{["No. tagihan", "Tanggal", "Paket", "Masa aktif", "Metode", "Total", "Status", ""].map((h) => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr></thead>
+              <thead><tr className="text-left text-xs text-slate-500">{["No. tagihan", "Tanggal", "Paket", "Masa aktif", "Metode", "Total", "Status", ""].map((h) => <th key={h} className="px-5 py-3 font-medium">{h}</th>)}</tr></thead>
               <tbody>
                 {d.invoices.map((inv) => {
                   const [label, cls] = INVOICE_STATUS[inv.status];
                   return (
-                    <tr key={inv.id} className="border-t border-slate-100 transition hover:bg-slate-50/60">
-                      <td className="px-5 py-3 font-mono text-xs text-navy">{inv.number}</td>
+                    <tr key={inv.id} className="border-t border-slate-100">
+                      <td className="px-5 py-3 font-mono text-xs text-slate-700">{inv.number}</td>
                       <td className="px-5 py-3 text-slate-600">{new Date(inv.created_at).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}</td>
-                      <td className="px-5 py-3 font-medium text-navy">{d.plans.find((p) => p.id === inv.plan)?.name}{inv.track && <span className="text-xs font-normal text-slate-500"> · {TRACK_SHORT[inv.track]}{inv.addon ? " + add-on" : ""}</span>} <span className="text-xs font-normal text-slate-500">{inv.billing === "yearly" ? "Tahunan" : "Bulanan"}</span></td>
+                      <td className="px-5 py-3 text-slate-800">{planName(inv.plan)}<span className="text-xs text-slate-500">{inv.track ? ` · ${TRACK_SHORT[inv.track]}${inv.addon ? " + add-on" : ""}` : ""} · {inv.billing === "yearly" ? "Tahunan" : "Bulanan"}</span></td>
                       <td className="px-5 py-3 text-slate-600">{new Date(inv.period_start).toLocaleDateString("id-ID", { day: "numeric", month: "short" })} – {new Date(inv.period_end).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "2-digit" })}</td>
-                      <td className="px-5 py-3 text-slate-600">{METHOD[inv.method]?.label ?? inv.method}</td>
-                      <td className="px-5 py-3 font-semibold text-navy">{rupiah(inv.total)}</td>
-                      <td className="px-5 py-3"><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{label}</span></td>
+                      <td className="px-5 py-3 text-slate-600">{inv.method === "midtrans" ? "Midtrans" : METHOD[inv.method]?.label ?? inv.method}</td>
+                      <td className="px-5 py-3 font-medium tabular-nums text-slate-800">{rupiah(inv.total)}</td>
+                      <td className="px-5 py-3"><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${cls}`}>{label}</span></td>
                       <td className="px-5 py-3 text-right">
                         {inv.status === "unpaid"
-                          ? <button onClick={() => setPay(inv)} className="font-semibold text-brand-600 hover:underline">Bayar</button>
-                          : <button onClick={() => setView(inv)} className="inline-flex items-center gap-1 font-semibold text-slate-500 hover:text-navy"><Eye size={15} />Lihat</button>}
+                          ? <button onClick={() => payInvoice(inv)} disabled={paying !== null} className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline disabled:opacity-60">{paying === inv.id && <Loader2 size={13} className="animate-spin" />}Bayar</button>
+                          : <button onClick={() => setView(inv)} className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-900"><Eye size={15} />Lihat</button>}
                       </td>
                     </tr>
                   );
@@ -239,9 +292,9 @@ export default function BillingPage() {
             </table>
           </div>
         )}
-      </Panel>
+      </section>
 
-      {buy && <CheckoutDialog plan={buy} billing={period} data={d} track={vt} addon={addon} onClose={() => setBuy(null)} onCreated={(inv) => { setBuy(null); setPay(inv); load(); }} />}
+      {buy && <CheckoutDialog plan={buy} billing={period} data={d} track={vt} addon={addon && !!d.addon_on_sale} onClose={() => setBuy(null)} onCreated={(inv) => { setBuy(null); load(); payInvoice(inv); }} />}
       {pay && <PayDialog invoice={pay} canSimulate={d.can_simulate} onClose={() => setPay(null)} onChanged={load} />}
       {view && <InvoiceDialog invoice={view} plans={d.plans} onClose={() => setView(null)} />}
     </div>

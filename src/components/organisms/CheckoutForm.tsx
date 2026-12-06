@@ -10,11 +10,14 @@ import { successComp, successOrder } from "@/lib/successPage";
 import { SuccessIllustration } from "@/components/atoms/Illustrations";
 import { BankLogo, EPAYMENT_CHANNELS } from "@/components/organisms/features/product-editor/Step2Panels";
 import { RegionSelect } from "@/components/molecules/RegionSelect";
+import { paySnap, type SnapConfig } from "@/lib/midtrans";
 
 export type Store = { store_name: string; cod_fee_percent: number; origin: string | null };
 export type Result = {
   order: any; bank_accounts: { bank: string; number: string; holder: string }[]; message?: string | null;
   action: "page" | "whatsapp" | "url"; redirect_url?: string | null; whatsapp_url?: string | null; payment_url?: string | null;
+  /** E-Payment: Midtrans Snap popup on this page; payment_url (hosted page) is the fallback. */
+  snap?: (SnapConfig & { token: string }) | null;
 };
 
 function localUnitPrice(p: Partial<Product>, variant: string, qty: number) {
@@ -140,7 +143,13 @@ export function CheckoutForm({ product: p, methods, store, preview, mobile, manu
         try { localStorage.setItem("formku_buyer", JSON.stringify({ customer_name: form.customer_name, phone: form.phone, email: form.email, address: form.address })); } catch {}
       }
       window.dispatchEvent(new CustomEvent("formku:purchase", { detail: res.order }));
-      // E-Payment via the seller's Midtrans: go straight to the payment page (returns to ?order=CODE).
+      // E-Payment via Midtrans: pay in the Snap popup right here, then the payment-status page (?order=CODE) waits
+      // for the confirmation. Popup unavailable (no client key, script blocked): the hosted Midtrans page instead.
+      if (res.snap) {
+        const back = `/c/${p.slug}?order=${encodeURIComponent(res.order.code)}`;
+        try { await paySnap(res.snap, res.snap.token); } catch { return void (location.href = res.payment_url ?? back); }
+        return void (location.href = back);
+      }
       if (res.payment_url) return void (location.href = res.payment_url);
       if (res.action === "whatsapp" && res.whatsapp_url) return void (location.href = res.whatsapp_url);
       if (res.action === "url" && res.redirect_url) return void (location.href = res.redirect_url);

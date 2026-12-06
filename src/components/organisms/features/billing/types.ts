@@ -1,10 +1,14 @@
 export type Limits = { orders: number | null; products: number | null; landing_pages: number | null; domains: number | null; team: number | null; research: number | null; shops?: number | null };
-export type PlanInfo = { id: string; name: string; rank: number; monthly: number; yearly: number; limits: Limits; features: string[]; self_serve?: boolean; addon_monthly?: number };
+/** desc / features / highlight come from the database (Console → Paket & Fitur), same as the website's pricing table. */
+export type PlanInfo = {
+  id: string; name: string; rank: number; monthly: number; yearly: number; limits: Limits;
+  desc: string; features: string[]; highlight: boolean; unlocks?: string[]; self_serve?: boolean; addon_monthly?: number;
+};
 export type Track = "marketplace" | "social";
 export type Invoice = {
   id: number; number: string; plan: string; billing: "monthly" | "yearly"; amount: number; tax: number; total: number;
   track?: Track | null; addon?: boolean;
-  method: string; pay_code: string | null; payment_url?: string | null; status: "unpaid" | "paid" | "expired" | "cancelled";
+  method: string; pay_code: string | null; payment_url?: string | null; snap_token?: string | null; status: "unpaid" | "paid" | "expired" | "cancelled";
   period_start: string; period_end: string; due_at: string; paid_at: string | null; created_at: string;
 };
 export type Billing = {
@@ -13,6 +17,10 @@ export type Billing = {
   subscription: import("@/lib/auth").Subscription; trial_days: number; grace_days: number;
   track: Track; addon: boolean; effective: { name: string; limits: Limits; monthly: number };
   tracks: Record<Track, string>; catalog: Record<Track, PlanInfo[]>; yearly_discount: number; addon_discount: number;
+  /** Set when Pesanin's Midtrans account is configured: invoices are paid in the Snap popup. */
+  midtrans: { client_key: string | null; production: boolean } | null;
+  /** Tracks shown as "Segera hadir" (not for sale yet), and whether the second-track add-on can be bought. */
+  coming_soon?: Track[]; addon_on_sale?: boolean;
 };
 
 export const TRACK_SHORT: Record<Track, string> = { marketplace: "Marketplace", social: "Social & Web" };
@@ -29,6 +37,7 @@ export const METHOD: Record<string, { label: string; logo: string; group: "Virtu
   dana: { label: "DANA", logo: "DANA", group: "E-Wallet" },
   ovo: { label: "OVO", logo: "OVO", group: "E-Wallet" },
   shopeepay: { label: "ShopeePay", logo: "ShopeePay", group: "E-Wallet" },
+  midtrans: { label: "Midtrans (QRIS, VA, e-wallet)", logo: "QRIS", group: "QRIS" },
 };
 
 export const INVOICE_STATUS: Record<Invoice["status"], [string, string]> = {

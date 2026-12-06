@@ -27,9 +27,10 @@ export function CheckoutDialog({ plan, billing, data, onClose, onCreated, track,
   const current = data.plans.find((p) => p.id === data.plan)!;
   const kind = renew ? "Perpanjang" : plan.rank > current.rank ? "Upgrade ke" : plan.rank < current.rank ? "Pindah ke" : "Aktifkan";
 
+  const online = !!data.midtrans;
   async function submit() {
     setSaving(true); setError("");
-    try { onCreated(await api<Invoice>("/billing/checkout", { method: "POST", json: { plan: plan.id, billing: period, method, track: t, addon } })); }
+    try { onCreated(await api<Invoice>("/billing/checkout", { method: "POST", json: { plan: plan.id, billing: period, ...(online ? {} : { method }), track: t, addon } })); }
     catch (e) { setError(e instanceof ApiError ? e.message : "Gagal membuat tagihan"); }
     finally { setSaving(false); }
   }
@@ -50,7 +51,12 @@ export function CheckoutDialog({ plan, billing, data, onClose, onCreated, track,
               ))}
             </div>
           </div>
-          {GROUPS.map((g) => (
+          {online ? (
+            <div className="rounded-xl border border-slate-200 p-4 text-sm">
+              <p className="font-semibold text-slate-700">Metode pembayaran</p>
+              <p className="mt-1 text-slate-500">Dipilih di jendela pembayaran Midtrans: QRIS, transfer Virtual Account (BCA, BNI, BRI, Mandiri, Permata), GoPay, ShopeePay, atau kartu kredit. Paket aktif otomatis begitu pembayaran diterima.</p>
+            </div>
+          ) : GROUPS.map((g) => (
             <div key={g}>
               <p className="mb-2 text-sm font-semibold text-slate-700">{g}</p>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -78,7 +84,7 @@ export function CheckoutDialog({ plan, billing, data, onClose, onCreated, track,
             <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-700">Paket baru langsung berlaku setelah dibayar dan menggantikan sisa masa paket {current.name}.</p>
           )}
           {error && <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-600">{error}</p>}
-          <button onClick={submit} disabled={saving} className="mt-4 h-11 w-full rounded-xl bg-brand-500 font-bold text-white transition hover:bg-brand-600 disabled:opacity-50">{saving ? "Memproses…" : "Buat Tagihan"}</button>
+          <button onClick={submit} disabled={saving} className="mt-4 h-11 w-full rounded-xl bg-brand-500 font-bold text-white transition hover:bg-brand-600 disabled:opacity-50">{saving ? "Memproses…" : online ? "Lanjut ke pembayaran" : "Buat Tagihan"}</button>
           <p className="mt-2 text-center text-[11px] text-slate-400">Tagihan berlaku 24 jam</p>
         </aside>
       </div>

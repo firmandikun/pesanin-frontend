@@ -7,7 +7,8 @@ import { Select } from "@/components/atoms/Select";
 import { api, ApiError, rupiah } from "@/lib/api";
 
 type Limits = Record<string, number | null>;
-type Plan = { id: string; name: string; monthly: number; limits: Limits; default: { name: string; monthly: number; limits: Limits } };
+type Copy = { desc: string; features: string[]; highlight: boolean };
+type Plan = Copy & { id: string; name: string; monthly: number; limits: Limits; default: Copy & { name: string; monthly: number; limits: Limits } };
 type Track = "marketplace" | "social";
 type Platform = { plans: Plan[]; tracks: Record<Track, string>; catalog: Record<Track, Plan[]>; limit_labels: Record<string, string>; features: { key: string; label: string; plan: string; default: string }[] };
 
@@ -33,9 +34,9 @@ export default function PlansAdmin() {
   const save = async () => {
     setSaving(true); setMsg(null);
     try {
-      const body = { catalog: Object.fromEntries((Object.keys(catalog) as Track[]).map((t) => [t, Object.fromEntries(catalog[t].map((p) => [p.id, { name: p.name, monthly: p.monthly, limits: p.limits }]))])), features };
+      const body = { catalog: Object.fromEntries((Object.keys(catalog) as Track[]).map((t) => [t, Object.fromEntries(catalog[t].map((p) => [p.id, { name: p.name, monthly: p.monthly, limits: p.limits, desc: p.desc, features: p.features.map((f) => f.trim()).filter(Boolean), highlight: p.highlight }]))])), features };
       fill(await api<Platform>("/admin/platform", { method: "PUT", json: body }));
-      setMsg({ ok: true, text: "Tersimpan. Harga, kuota, dan akses fitur baru langsung berlaku untuk semua seller." });
+      setMsg({ ok: true, text: "Tersimpan. Harga, kuota, teks paket, dan akses fitur langsung berlaku di website, halaman tagihan, dan untuk semua seller." });
     } catch (e) { setMsg({ ok: false, text: e instanceof ApiError ? e.message : "Gagal menyimpan" }); }
     finally { setSaving(false); }
   };
@@ -69,6 +70,20 @@ export default function PlansAdmin() {
             </label>
             <p className="mt-2 text-xs text-slate-500">{p.id === "enterprise" ? "Kontrak per seller" : `Tahunan ${rupiah(Math.floor((p.monthly * 0.8) / 1000) * 1000 * 12)} (hemat 20%)`}</p>
             {(p.monthly !== p.default.monthly || p.name !== p.default.name) && <button onClick={() => setPlan(p.id, { name: p.default.name, monthly: p.default.monthly })} className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-600"><RotateCcw size={12} />Kembalikan default ({rupiah(p.default.monthly)})</button>}
+            {/* Pricing copy shown on the website and the billing page */}
+            <label className="mt-4 block text-xs font-semibold text-slate-500">Deskripsi singkat
+              <textarea rows={2} maxLength={160} className="input mt-1 py-2 text-sm" value={p.desc} onChange={(e) => setPlan(p.id, { desc: e.target.value })} />
+            </label>
+            <label className="mt-3 block text-xs font-semibold text-slate-500">Daftar fitur (satu per baris)
+              <textarea rows={5} className="input mt-1 py-2 text-sm" value={p.features.join("\n")} onChange={(e) => setPlan(p.id, { features: e.target.value.split("\n").slice(0, 10) })} />
+            </label>
+            <p className="mt-1 text-[11px] leading-snug text-slate-400">Angka ikut kuota: {"{orders}"}, {"{shops}"}, {"{team}"}, {"{landing_pages}"}, {"{domains}"}. Contoh: Maks. {"{orders}"} order/bln</p>
+            <label className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <input type="checkbox" checked={p.highlight} onChange={(e) => setPlan(p.id, { highlight: e.target.checked })} />Tandai "Terpopuler"
+            </label>
+            {(p.desc !== p.default.desc || p.features.join("\n") !== p.default.features.join("\n") || p.highlight !== p.default.highlight) && (
+              <button onClick={() => setPlan(p.id, { desc: p.default.desc, features: p.default.features, highlight: p.default.highlight })} className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-600"><RotateCcw size={12} />Kembalikan teks default</button>
+            )}
           </Panel>
         ))}
       </div>

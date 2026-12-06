@@ -43,7 +43,10 @@ export type SiteConfig = {
   instagram?: string | null; tiktok?: string | null;
   plans: { id: string; name: string; monthly: number; limits: Record<string, number | null> }[];
   pricing?: { tracks: Record<string, string>; yearly_discount: number; addon_discount: number;
-    catalog: Record<"marketplace" | "social", { id: string; name: string; monthly: number; yearly: number; limits: Record<string, number | null> }[]> };
+    /** Everything per plan comes from the database (Console → Paket & Fitur): price, quotas, description, feature lines. */
+    /** Tracks shown as "Segera hadir" (not for sale yet). */
+    coming_soon?: string[];
+    catalog: Record<"marketplace" | "social", { id: string; name: string; monthly: number; yearly: number; limits: Record<string, number | null>; desc?: string; features?: string[]; highlight?: boolean }[]> };
   sidebar?: SidebarMenuItem[];
 };
 
