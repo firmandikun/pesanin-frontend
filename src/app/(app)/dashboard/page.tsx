@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChannelBadge } from "@/components/atoms/ChannelBadge";
+import { SalesTargetCard } from "@/components/organisms/features/dashboard/SalesTargetCard";
 import { api, fmtDate, rupiah } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -135,6 +136,7 @@ export default function Dashboard() {
             <p className="text-[11px] text-slate-400">{s ? `Margin ${String(s.margin).replace(".", ",")}%` : ""}</p>
           </Link>
         </section>
+        <div className="mx-4"><SalesTargetCard /></div>
         {d && d.missing_cost_orders > 0 && (
           <Link href="/marketplace/products?cost=empty&bulk=1" className="mx-4 flex items-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <AlertTriangle size={16} className="shrink-0" /><span className="flex-1">{d.missing_cost_orders} pesanan berisi produk tanpa HPP</span><b className="whitespace-nowrap">Isi HPP</b>
@@ -175,6 +177,8 @@ export default function Dashboard() {
         <Kpi icon={Megaphone} label="Biaya iklan" value={s && rupiah(s.ads)} now={s?.ads} prev={p?.ads} invert hint={s && (s.roas ? `ROAS ${String(s.roas).replace(".", ",")}x` : "Belum ada biaya iklan")} />
         <Kpi icon={Package} label="HPP + potongan" value={s && rupiah(s.cogs + s.fees)} now={s ? s.cogs + s.fees : undefined} prev={p ? p.cogs + p.fees : undefined} invert hint={s && `HPP ${short(s.cogs)} · admin ${short(s.fees)}`} />
       </section>
+
+      <div className="hidden sm:block"><SalesTargetCard /></div>
 
       {d && d.missing_cost_orders > 0 && (
         <Link href="/marketplace/products?cost=empty&bulk=1" className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">

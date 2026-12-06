@@ -19,6 +19,7 @@ const KINDS: { key: string; title: string; desc: string }[] = [
   { key: "activation", title: "Panduan langkah awal", desc: "Untuk toko baru (2 minggu pertama): pengingat langkah awal yang belum selesai, misalnya hubungkan Shopee atau isi HPP." },
   { key: "reorder", title: "Pelanggan waktunya beli lagi", desc: "Setiap pagi jam 09.30: pembeli web/medsos yang sudah sebulan (atau sesuai siklusmu) belum pesan lagi." },
   { key: "money_check", title: "Dana Shopee perlu dicek / diklaim", desc: "Setiap pagi jam 08.30: dana tertahan, retur, atau kompensasi yang perlu ditindaklanjuti." },
+  { key: "sales_target", title: "Target bulanan tertinggal", desc: "Setiap hari jam 10.00 (mulai tanggal 3): kalau omzet atau laba bulan ini diperkirakan tidak mencapai target, plus ide tindakan hari ini." },
 ];
 
 export default function Notifications() {
