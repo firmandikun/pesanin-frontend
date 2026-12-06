@@ -188,7 +188,7 @@ export default function Dashboard() {
           <AlertTriangle size={16} className="shrink-0" />{d.missing_cost_orders} pesanan berisi produk tanpa HPP, jadi laba bersih terlihat lebih tinggi dari aslinya.<b className="ml-auto whitespace-nowrap">Isi HPP</b><ChevronRight size={15} />
         </button>
       )}
-      {missingCost && <MissingCostDialog days={1} onClose={() => setMissingCost(false)} onSaved={() => qc.invalidateQueries({ queryKey: ["dashboard"] })} />}
+      {missingCost && <MissingCostDialog days={1} onClose={() => setMissingCost(false)} onSaved={() => { qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["sales-target"] }); }} />}
 
       <div className="grid gap-5 xl:grid-cols-[1fr_380px] [&>*]:min-w-0">
         <section className="rounded-xl bg-white p-5">
