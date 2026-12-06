@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, isoDate, Paginated } from "@/lib/api";
 import { Select } from "@/components/atoms/Select";
+import { Overlay } from "@/components/atoms/Overlay";
 
 export const BRAND = "var(--color-brand-600)";
 
@@ -161,7 +162,7 @@ export function RangeButton({ value, onChange }: { value: { from: string; to: st
 export function Dialog({ title, icon: Icon, onClose, children, width = "max-w-lg" }: { title: string; icon?: LucideIcon; onClose: () => void; children: React.ReactNode; width?: string }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-24" onClick={onClose}>
+    <Overlay className="flex items-start justify-center p-4 pt-16 sm:pt-24" onClose={onClose}>
       <div className={`w-full ${width} rounded-xl bg-white shadow-2xl`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
           {Icon && <Icon size={20} className="text-slate-700" />}
@@ -170,7 +171,7 @@ export function Dialog({ title, icon: Icon, onClose, children, width = "max-w-lg
         </div>
         <div className="p-5">{children}</div>
       </div>
-    </div>
+    </Overlay>
   );
 }
 

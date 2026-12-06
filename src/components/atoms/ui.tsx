@@ -3,6 +3,7 @@ import { Pager } from "@/components/organisms/features/kit";
 import { ChevronLeft, ChevronRight, SearchX, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect } from "react";
+import { Overlay } from "@/components/atoms/Overlay";
 
 export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label?: string; hint?: string }) {
   return (
@@ -79,7 +80,7 @@ export function Modal({ open, onClose, title, children, wide, icon: Icon }: { op
   }, [onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-16 backdrop-blur-sm" onClick={onClose}>
+    <Overlay className="flex items-start justify-center p-4 pt-16 backdrop-blur-sm" onClose={onClose}>
       <div className={`w-full rounded-2xl bg-white shadow-2xl ${wide ? "max-w-3xl" : "max-w-lg"}`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h3 className="flex items-center gap-2 font-bold text-ink">{Icon && <Icon size={18} className="text-brand-600" />}{title}</h3>
@@ -87,7 +88,7 @@ export function Modal({ open, onClose, title, children, wide, icon: Icon }: { op
         </div>
         <div className="p-5">{children}</div>
       </div>
-    </div>
+    </Overlay>
   );
 }
 
