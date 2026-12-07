@@ -1,7 +1,7 @@
 "use client";
 import { CheckCircle2, Download, Loader2, Printer, X, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { API_URL, api, getToken } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { showPdfViewer } from "@/lib/awb";
 
 export type PrintJob = {
@@ -56,29 +56,26 @@ export function PrintJobPanel({ id, onClose, onFinished }: { id: number; onClose
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const fetchPdfBlob = async () => {
-    const res = await fetch(`${API_URL}/labels/shopee/print-jobs/${id}/file`, { headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/pdf" } });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message ?? "File resi tidak tersedia.");
-    return res.blob();
+  /** Short-lived signed links: the browser loads / downloads the PDF itself instead of fetch() pulling it into memory. */
+  const getLink = async () => {
+    try {
+      return await api<{ view_url: string; download_url: string; filename: string }>(`/labels/shopee/print-jobs/${id}/link`);
+    } catch (e) {
+      throw new Error(e instanceof ApiError ? e.message : "Koneksi ke server terputus. Coba lagi sebentar.");
+    }
   };
 
   const open = async (fromAuto = false, pageCount?: number) => {
     const win = window.open("", "_blank");
     setOpening(true); setErr("");
     try {
-      const url = URL.createObjectURL(await fetchPdfBlob());
+      const link = await getLink();
       if (win) {
-        showPdfViewer(win, url, `resi-shopee-${id}.pdf`, pageCount ?? job?.pages ?? 0);
+        showPdfViewer(win, link.view_url, link.filename, pageCount ?? job?.pages ?? 0);
       } else if (fromAuto) {
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `resi-shopee-${id}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        window.location.href = link.download_url;
       } else {
-        window.location.href = url;
+        window.location.href = link.view_url;
       }
     } catch (e) { win?.close(); setErr((e as Error).message); }
     finally { setOpening(false); }
@@ -87,14 +84,14 @@ export function PrintJobPanel({ id, onClose, onFinished }: { id: number; onClose
   const downloadFile = async () => {
     setOpening(true); setErr("");
     try {
-      const url = URL.createObjectURL(await fetchPdfBlob());
+      const link = await getLink();
+      // Content-Disposition: attachment, so this downloads without leaving the page (also in the desktop app).
       const a = document.createElement("a");
-      a.href = url;
-      a.download = `resi-shopee-${id}.pdf`;
+      a.href = link.download_url;
+      a.download = link.filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) { setErr((e as Error).message); }
     finally { setOpening(false); }
   };
