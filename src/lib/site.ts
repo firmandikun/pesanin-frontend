@@ -1,10 +1,10 @@
 /**
  * Fallback contact details. The real ones are set by the admin in Console → Pengaturan Platform (served by
- * /public/site) and read with useContact() / <WaLink>; there is deliberately no WhatsApp number here.
+ * /public/site) and read with useContact() / <WaLink>; these are only used until that config has loaded or when it is empty.
  */
 export const SITE = {
-  whatsapp: "",
-  email: "halo@pesaninn.my.id",
+  whatsapp: "62895637679913",
+  email: "admin@pesanin.id",
   instagram: "",
   tiktok: "",
 };

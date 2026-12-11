@@ -276,14 +276,14 @@ export default function Home() {
             </div>
             <div className="flex flex-col items-start gap-[12px]">
               <p className="font-semibold">Kontak &amp; Legal</p>
-              <a href="mailto:halo@pesaninn.my.id" className="hover:text-[#fe551b]">halo@pesaninn.my.id</a>
+              <a href="mailto:admin@pesanin.id" className="hover:text-[#fe551b]">admin@pesanin.id</a>
               <Link href="/privacy-policy" className="hover:text-[#fe551b]">Kebijakan Privasi</Link>
               <Link href="/terms-of-service" className="hover:text-[#fe551b]">Ketentuan Layanan</Link>
             </div>
           </div>
         </div>
         <div className="relative mt-[40px] flex items-center justify-center bg-[#fe551b] px-4 py-[12px]">
-          <p className="text-center text-[11px] leading-[14.67px] text-white">© 2026 pesan in (pesaninn.my.id). Seluruh hak cipta dilindungi.</p>
+          <p className="text-center text-[11px] leading-[14.67px] text-white">© 2026 Pesanin (pesanin.id). Seluruh hak cipta dilindungi.</p>
         </div>
       </footer>
     </div>

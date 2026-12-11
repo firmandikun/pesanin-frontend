@@ -8,7 +8,7 @@ export type Contact = { whatsapp: string; email: string; instagram: string; tikt
 export function useContact(): Contact & { wa: (text?: string) => string } {
   const [c, setC] = useState<Contact>(SITE);
   useEffect(() => {
-    loadSiteConfig().then((s) => s && setC({ whatsapp: s.whatsapp || "", email: s.email || SITE.email, instagram: s.instagram || "", tiktok: s.tiktok || "" }));
+    loadSiteConfig().then((s) => s && setC({ whatsapp: s.whatsapp || SITE.whatsapp, email: s.email || SITE.email, instagram: s.instagram || "", tiktok: s.tiktok || "" }));
   }, []);
   return { ...c, wa: (text?: string) => contactLink(c, text) };
 }

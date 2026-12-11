@@ -229,7 +229,7 @@ export default function PlatformSettings() {
             <input
               type="email"
               className="input"
-              placeholder="halo@pesaninn.my.id"
+              placeholder="admin@pesanin.id"
               value={site.email ?? ""}
               onChange={(e) => set("email", e.target.value)}
             />
