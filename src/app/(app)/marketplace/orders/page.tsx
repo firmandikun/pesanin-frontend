@@ -414,16 +414,20 @@ export default function ShopeeOrders() {
   /** "Cek semua resi": ask Shopee for every AWB number not issued yet (all pages, orders + Pengiriman Kilat). */
   async function refreshAllAwb() {
     setBusy("awbAll"); setNotice("");
-    let ready = 0, total = 0;
+    let ready = 0, waiting = 0;
     try {
-      // The server checks up to 100 orders + 100 reservations per call (25 s budget); repeat a few times for bigger backlogs.
-      for (let i = 0; i < 5; i++) {
-        const r = await api<{ ready: number; total: number; checked: number; timed_out: boolean }>("/labels/shopee/refresh", { method: "POST", json: { all: true } });
-        if (i === 0) total = r.total;
+      // The server checks the newest 100 orders + 100 reservations per call (25 s budget) and returns where to go on;
+      // follow those cursors (up to 20 calls) so a big backlog of older ones doesn't hide the new orders.
+      type Res = { ready: number; total: number; checked: number; timed_out: boolean; next_before_id?: number | null; next_before_booking_id?: number | null; waiting?: number };
+      let cursor: { before_id?: number; before_booking_id?: number } = {};
+      for (let i = 0; i < 20; i++) {
+        const r = await api<Res>("/labels/shopee/refresh", { method: "POST", json: { all: true, ...cursor } });
+        if (i === 0) waiting = (r.waiting ?? r.total) + r.ready; // `waiting` = still without AWB after this call
         ready += r.ready;
-        if (!r.ready || (!r.timed_out && r.total < 200)) break;
+        if (!r.next_before_id && !r.next_before_booking_id) break;
+        cursor = { ...(r.next_before_id ? { before_id: r.next_before_id } : {}), ...(r.next_before_booking_id ? { before_booking_id: r.next_before_booking_id } : {}) };
       }
-      setNotice(total ? `${ready} dari ${total} resi sudah terbit${ready < total ? ". Sisanya belum diterbitkan Shopee, coba lagi beberapa menit lagi." : "."}` : "Semua pesanan yang sudah diatur pengirimannya sudah punya resi.");
+      setNotice(waiting ? `${ready} dari ${waiting} resi sudah terbit${ready < waiting ? ". Sisanya belum diterbitkan Shopee (biasanya beberapa menit setelah Atur Pengiriman); resi dicek otomatis tiap 2 menit." : "."}` : "Semua pesanan yang sudah diatur pengirimannya sudah punya resi.");
     } catch (e) { setNotice(e instanceof ApiError ? e.message : "Gagal mengecek resi"); } finally { setBusy(""); load(true); }
   }
   /**
@@ -778,6 +782,10 @@ export default function ShopeeOrders() {
                     className={`cursor-pointer overflow-hidden rounded-lg border transition hover:border-slate-300 hover:shadow-sm ${selected.includes(o.id) ? "border-brand-300 ring-1 ring-brand-200" : "border-slate-200"}`}>
                     <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 text-[13px]">
                       {selectable && <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={selected.includes(o.id)} onChange={(e) => toggle(o.id, e.target.checked)} />}
+                      {!selectable && awaitingAwb(o) && (
+                        // Arranged, but Shopee hasn't issued the AWB number yet: nothing to print until it arrives (checked every 2 minutes).
+                        <input type="checkbox" disabled aria-label="Menunggu resi dari Shopee" title="Menunggu nomor resi dari Shopee. Resi dicek otomatis tiap 2 menit, atau klik Cek resi." className="h-4 w-4 cursor-not-allowed opacity-40" />
+                      )}
                       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold uppercase text-slate-600">{(buyer || "?").slice(0, 1)}</span>
                       <span className="font-medium text-slate-700">{buyer}</span>
                       {!shopId && <span className="flex items-center gap-1 text-xs text-slate-400"><ShopeeMark size={12} />{o.marketplace_shop?.shop_name}</span>}
