@@ -660,14 +660,14 @@ export default function ShopeeOrders() {
               </span>
             )}
           </h2>
-          <div className="ml-auto flex items-center gap-1.5 text-xs text-slate-600 sm:text-sm">
-            <ArrowDownUp size={15} /><span className="hidden sm:inline">Urutkan:</span>
-            <select aria-label="Urutkan pesanan" value={sortBy} onChange={(e) => { const by = e.target.value as SortKey; changeSort(by, by === "created_at" ? "desc" : "asc"); }}
-              className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700 sm:text-sm">
+          <div className="ml-auto flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 text-sm text-slate-500 sm:flex"><ArrowDownUp size={15} />Urutkan</span>
+            <Select className="input h-10 w-44" aria-label="Urutkan pesanan" value={sortBy} onChange={(e) => { const by = e.target.value as SortKey; changeSort(by, by === "created_at" ? "desc" : "asc"); }}>
               {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <button onClick={() => changeSort(sortBy, dir === "desc" ? "asc" : "desc")} className="h-8 rounded-lg border border-slate-300 bg-white px-2 hover:text-navy" title="Balik urutan">
-              {SORT_OPTIONS.find((o) => o.value === sortBy)?.[dir] ?? dir}
+            </Select>
+            <button onClick={() => changeSort(sortBy, dir === "desc" ? "asc" : "desc")} title="Balik urutan"
+              className="flex h-10 min-w-[92px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+              <ArrowDownUp size={14} className="text-slate-400" />{SORT_OPTIONS.find((o) => o.value === sortBy)?.[dir] ?? dir}
             </button>
           </div>
           {(state === "to_ship" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(needsShipping) || shippableBk.length > 0) && (
