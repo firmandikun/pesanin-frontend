@@ -338,6 +338,25 @@ export default function ShopeeOrders() {
   const shopList = shops ?? [];
 
   const rows = data?.data ?? [];
+  // Pengiriman Kilat (tabel terpisah, semuanya di halaman 1) ikut urutan yang dipilih, berbaur dengan pesanan, bukan selalu di atas.
+  const merged: ({ k: "b"; b: Booking } | { k: "o"; o: Order })[] = (() => {
+    const list: ({ k: "b"; b: Booking } | { k: "o"; o: Order })[] = [...(page === 1 ? bookings.map((b) => ({ k: "b" as const, b })) : []), ...rows.map((o) => ({ k: "o" as const, o }))];
+    if (page !== 1 || !bookings.length) return list;
+    const firstItem = (e: (typeof list)[number]) => ((e.k === "b" ? e.b.items : e.o.items) ?? [])[0] as { name?: string; sku?: string | null; qty?: number } | undefined;
+    const key = (e: (typeof list)[number]): string | number | null => {
+      if (sortBy === "sku") return (firstItem(e)?.sku || "").toLowerCase() || null;
+      if (sortBy === "product") return (firstItem(e)?.name || "").toLowerCase() || null;
+      if (sortBy === "courier") return ((e.k === "b" ? e.b.shipping_carrier : (e.o.courier_service || e.o.courier)) || "").toLowerCase() || null;
+      if (sortBy === "quantity") return e.k === "b" ? (e.b.items ?? []).reduce((n, i) => n + (i.qty || 0), 0) : e.o.quantity ?? 0;
+      return new Date((e.k === "b" ? e.b.booked_at : e.o.created_at) || 0).getTime();
+    };
+    const sign = dir === "asc" ? 1 : -1;
+    return list.map((e, i) => ({ e, i, v: key(e) })).sort((x, y) => {
+      if (x.v === null || y.v === null) return x.v === y.v ? x.i - y.i : x.v === null ? 1 : -1; // tanpa nilai selalu di bawah
+      const c = typeof x.v === "number" && typeof y.v === "number" ? x.v - y.v : String(x.v).localeCompare(String(y.v), "id");
+      return c ? c * sign : x.i - y.i;
+    }).map((x) => x.e);
+  })();
   const chosen = rows.filter((o) => selected.includes(o.id));
   // Only orders with a next step (atur pengiriman / cetak label) can be picked, as in Seller Centre.
   const selectableRows = rows.filter((o) => needsShipping(o) || canPrint(o));
@@ -765,7 +784,7 @@ export default function ShopeeOrders() {
             </div>
 
             <div className={`mt-3 space-y-3 transition-opacity ${listFetching && listStale ? "pointer-events-none opacity-50" : ""}`}>
-              {page === 1 && bookings.map((b) => {
+              {merged.map((e) => e.k === "b" ? ((b: Booking) => {
                 const selectable = needsShipBk(b) || canPrintBk(b);
                 return (
                   <div key={`b${b.id}`} className={`overflow-hidden rounded-lg border ${selectedBk.includes(b.id) ? "border-teal-300 ring-1 ring-teal-200" : "border-slate-200"}`}>
@@ -797,9 +816,7 @@ export default function ShopeeOrders() {
                     </div>
                   </div>
                 );
-              })}
-
-              {rows.map((o) => {
+              })(e.b) : ((o: Order) => {
                 const [title, desc, tone] = statusText(o);
                 const shipBy = o.custom_fields?.ship_by;
                 const buyer = o.custom_fields?.buyer_username || o.customer_name;
@@ -862,7 +879,7 @@ export default function ShopeeOrders() {
                     </div>
                   </div>
                 );
-              })}
+              })(e.o))}
             </div>
 
             {data && rows.length === 0 && bookings.length === 0 && (
