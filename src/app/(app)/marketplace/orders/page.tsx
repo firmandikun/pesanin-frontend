@@ -16,6 +16,16 @@ import { Dialog, Pager, PageHead, Panel } from "@/components/organisms/features/
 import { Select } from "@/components/atoms/Select";
 import { needsShipping } from "@/components/organisms/ShipActions";
 import { cleanCourier } from "@/lib/courier";
+
+type SortKey = "created_at" | "sku" | "product" | "quantity" | "courier";
+const SORT_STORAGE = "pesanin.shopeeOrders.sort";
+const SORT_OPTIONS: { value: SortKey; label: string; asc: string; desc: string }[] = [
+  { value: "created_at", label: "Tanggal pesanan", asc: "Terlama", desc: "Terbaru" },
+  { value: "sku", label: "SKU", asc: "A → Z", desc: "Z → A" },
+  { value: "product", label: "Nama produk", asc: "A → Z", desc: "Z → A" },
+  { value: "quantity", label: "Jumlah produk", asc: "Sedikit", desc: "Banyak" },
+  { value: "courier", label: "Jasa kirim", asc: "A → Z", desc: "Z → A" },
+];
 import { api, ApiError, Order, Paginated, rupiah, runLimited } from "@/lib/api";
 
 /**
@@ -166,6 +176,19 @@ export default function ShopeeOrders() {
   const [draft, setDraft] = useState({ search: "", courier: "", printed: "" });
   const [filters, setFilters] = useState({ search: "", courier: "", printed: "" });
   const [dir, setDir] = useState<"desc" | "asc">("desc");
+  // Urutan daftar (diingat per browser): tanggal, SKU, nama produk, jumlah, atau jasa kirim.
+  const [sortBy, setSortBy] = useState<SortKey>("created_at");
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SORT_STORAGE) || "null") as { by?: string; dir?: string } | null;
+      if (saved?.by && SORT_OPTIONS.some((o) => o.value === saved.by)) setSortBy(saved.by as SortKey);
+      if (saved?.dir === "asc" || saved?.dir === "desc") setDir(saved.dir);
+    } catch { /* storage unavailable */ }
+  }, []);
+  const changeSort = (by: SortKey, d: "asc" | "desc") => {
+    setSortBy(by); setDir(d); setPage(1);
+    try { localStorage.setItem(SORT_STORAGE, JSON.stringify({ by, dir: d })); } catch { /* storage unavailable */ }
+  };
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   // Dikirim → "Dikirim Dari": seller's own stock vs Pengiriman Kilat stock.
@@ -226,7 +249,7 @@ export default function ShopeeOrders() {
   const st: Record<string, string> = state ? { shopee_state: state } : {};
   const stockQ: Record<string, string> = tab === "shipping" && kind === "order" && stock ? { stock } : {};
   const doneQ: Record<string, string> = tab === "done" && doneScope === "all" ? { done: "all" } : {};
-  const listParams = base({ ...st, ...stockQ, ...doneQ, ...(kind ? { kind } : {}), sort: "created_at", dir, page: String(page), per_page: String(perPage), facets: "1" });
+  const listParams = base({ ...st, ...stockQ, ...doneQ, ...(kind ? { kind } : {}), sort: sortBy, dir, page: String(page), per_page: String(perPage), facets: "1" });
 
   const { data: listRes, isFetching: listFetching, isPlaceholderData: listStale } = useQuery({
     queryKey: ["marketplace-orders", "list", listParams],
@@ -637,9 +660,16 @@ export default function ShopeeOrders() {
               </span>
             )}
           </h2>
-          <button onClick={() => { setDir(dir === "desc" ? "asc" : "desc"); setPage(1); }} className="ml-auto flex items-center gap-1.5 text-xs text-slate-600 hover:text-navy sm:text-sm">
-            <ArrowDownUp size={15} /><span className="hidden sm:inline">Urutkan: Tanggal pesanan </span>({dir === "desc" ? "terbaru" : "terlama"})
-          </button>
+          <div className="ml-auto flex items-center gap-1.5 text-xs text-slate-600 sm:text-sm">
+            <ArrowDownUp size={15} /><span className="hidden sm:inline">Urutkan:</span>
+            <select aria-label="Urutkan pesanan" value={sortBy} onChange={(e) => { const by = e.target.value as SortKey; changeSort(by, by === "created_at" ? "desc" : "asc"); }}
+              className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700 sm:text-sm">
+              {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <button onClick={() => changeSort(sortBy, dir === "desc" ? "asc" : "desc")} className="h-8 rounded-lg border border-slate-300 bg-white px-2 hover:text-navy" title="Balik urutan">
+              {SORT_OPTIONS.find((o) => o.value === sortBy)?.[dir] ?? dir}
+            </button>
+          </div>
           {(state === "to_ship" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(needsShipping) || shippableBk.length > 0) && (
             <button onClick={() => setShipTarget({ orders: rows.filter(needsShipping).map((o) => o.id), bookings: shippableBk.map((b) => b.id) })} className="flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"><Truck size={15} />Atur Pengiriman Massal</button>
           )}
