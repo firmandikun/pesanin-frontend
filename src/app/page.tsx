@@ -1,291 +1,314 @@
 /* eslint-disable @next/next/no-img-element */
-import { Geist } from "next/font/google";
-import Link from "next/link";
-import { DemoLink, Faq, HomeHeader, PricingPlans, SegmentTabs } from "@/components/organisms/features/home/HomeClient";
-import { HeroDashboard } from "@/components/organisms/features/home/HeroDashboard";
-import { WRAP, Wordmark } from "@/components/organisms/features/home/shared";
+import type { Metadata } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { WaLink } from "@/components/organisms/features/marketing/Contact";
+import { Calculator, HeroProfit, HowItWorks, Pricing, StickyCta, Testimonials } from "@/components/organisms/features/landing/LandingClient";
+import "./landing.css";
 
-/* Landing page, sliced from Figma "Pesanin" → Beranda (node 1:4193). Desktop frame is 1440px wide. */
+/* Landing page (pesanin-landing-prototype.html, rapikan): static HTML from the server, small client islands for the
+   calculator, the "cara kerja" gallery, testimonials, pricing and the mobile CTA. Styles live in landing.css under .lp. */
 
-const geist = Geist({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta", display: "swap" });
 
-const INK = "text-[#1a1f2e]";
-const MUTED = "text-[#878787]";
-const SHADOW_200 = "shadow-[0_1px_4px_0_rgba(12,12,13,0.1),0_1px_4px_0_rgba(12,12,13,0.05)]";
-const SHADOW_300 = "shadow-[0_4px_4px_-1px_rgba(12,12,13,0.1),0_4px_4px_-1px_rgba(12,12,13,0.05)]";
+const TITLE = "Pesanin — Lihat Laba Bersih Toko Shopee-mu Setiap Hari";
+const DESC = "Hitung otomatis 20+ potongan Shopee, HPP, dan biaya iklan per pesanan. Integrasi resmi Shopee. Gratis hingga 100 order/bulan.";
+export const metadata: Metadata = { title: TITLE, description: DESC, openGraph: { title: TITLE, description: DESC } };
 
-/** Orange pill above a section title. `jakarta` = Plus Jakarta Sans like most labels in the design. */
-function Eyebrow({ children, jakarta = true }: { children: React.ReactNode; jakarta?: boolean }) {
-  return <span className={`inline-flex items-center justify-center rounded-[20px] bg-[rgba(254,85,27,0.1)] p-[8px] text-[12px] text-[#fe551b] ${jakarta ? "font-sans leading-[15px]" : "leading-[16px]"}`}>{children}</span>;
-}
+const REGISTER = "/register?track=marketplace&plan=gratis";
+const SOCIAL = "/register?track=social&plan=gratis";
 
-function SectionTitle({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <h2 className={`text-[24px] font-medium leading-[31px] tracking-[0.048px] ${INK} ${className}`}>{children}</h2>;
-}
+const Check = ({ size = 16, w = 2.6 }: { size?: number; w?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+);
+const WaIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z" /></svg>
+);
+const Chrome = ({ url }: { url: string }) => <div className="chrome"><i /><i /><i /><span>{url}</span></div>;
 
-function Cap({ icon, title, desc, children, className = "", wide = false }: { icon: string; title: string; desc: string; children: React.ReactNode; className?: string; wide?: boolean }) {
+function Step({ n, short, title, desc, dur, url, children }: { n: string; short: string; title: string; desc: string; dur: string; url: string; children: React.ReactNode }) {
   return (
-    <div className={`flex h-[417px] flex-col overflow-clip rounded-[16px] bg-[#fafafa] ${className}`}>
-      <div className="flex flex-col gap-[16px] p-[20px]">
-        <div className="flex items-center gap-[8px]">
-          <img src={icon} alt="" width={24} height={24} className="size-[24px] shrink-0" />
-          <p className="text-[18px] font-semibold leading-[23px] text-[#1d2127]">{title}</p>
-        </div>
-        <p className={`text-[14px] leading-[18px] text-[#1e1e1d] ${wide ? "" : "min-h-[36px] lg:max-w-[357px]"}`}>{desc}</p>
+    <>
+      <div className="peek" aria-hidden="true"><span className="pn">{n}</span><span className="pt">{short}</span></div>
+      <div className="p-inner">
+        <div className="cap"><div className="cn">Langkah {n}</div><h3>{title}</h3><p>{desc}</p><span className="dur">{dur}</span></div>
+        <div className="screen"><Chrome url={url} /><div className="scr">{children}</div></div>
       </div>
-      {/* Screenshots sit 4px below the header, as in the design; positions are relative to this layer. */}
-      <div className="relative flex-1">{children}</div>
-    </div>
+    </>
   );
 }
 
-function Img({ src, box, img = "absolute inset-0 size-full object-cover" }: { src: string; box: string; img?: string }) {
-  return <div className={`absolute overflow-hidden rounded-[8px] ${box}`}><img src={src} alt="" loading="lazy" className={`pointer-events-none max-w-none ${img}`} /></div>;
-}
-
-const LOGOS: [string, string, string][] = [
-  ["/landing/logo-shopee.png", "Shopee", "h-[24px] w-[75px] object-cover"],
-  ["/landing/logo-whatsapp-business.svg", "WhatsApp Business", "h-[24px] w-[168px]"],
-  ["/landing/logo-meta.png", "Meta", "h-[22px] w-[85px]"],
-  ["/landing/logo-midtrans.png", "Midtrans", "h-[20px] w-[121px] object-cover"],
-  ["/landing/logo-rajaongkir.png", "RajaOngkir", "h-[24px] w-[96px] object-cover"],
+const STEPS = [
+  <Step key="1" n="01" short="Daftar" title="Daftar dengan Google" desc="Satu klik pakai akun Google. Tanpa kartu kredit, langsung masuk dashboard." dur="±30 detik" url="pesanin.id/register">
+    <h4>Buat akun baru</h4>
+    <p className="sub">Gratis hingga 100 order/bulan · Tanpa kartu kredit</p>
+    <div className="g-btn">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
+      Daftar dengan Google
+      <svg className="cursor" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.5L10 19z" fill="#1a1f2e" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+    </div>
+    <div className="or">atau</div>
+    <div className="fake-input" /><div className="fake-input" /><div className="fake-input" style={{ marginBottom: 0 }} />
+  </Step>,
+  <Step key="2" n="02" short="Hubungkan Shopee" title="Hubungkan toko Shopee" desc="Izinkan akses lewat halaman otorisasi resmi Shopee. Kami tidak pernah meminta password-mu." dur="±1 menit" url="Halaman otorisasi resmi Shopee">
+    <div className="perm-head"><div className="ap"><img src="/pesanin-logo.svg" alt="Pesanin" /></div><span className="lk">⇄</span><div className="sh">S</div></div>
+    <h4>Izinkan Pesanin membaca data tokomu</h4>
+    <p className="sub">Toko: <b>Gembok Jogja</b></p>
+    <ul className="perm">
+      {["Pesanan & status pengiriman", "Rincian dana & potongan", "Biaya iklan Shopee Ads", "Produk & stok"].map((t) => <li key={t}><Check />{t}</li>)}
+    </ul>
+    <div className="btn-row"><span className="no">Batal</span><span className="yes">Izinkan</span></div>
+    <p className="safe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /></svg>Tanpa password. Akses bisa dicabut kapan saja dari Seller Centre.</p>
+  </Step>,
+  <Step key="3" n="03" short="Upload HPP" title="Upload HPP sekali" desc="Isi modal semua SKU sekaligus lewat template Excel. Cukup sekali, berikutnya otomatis." dur="±3 menit" url="pesanin.id/produk/hpp">
+    <h4>Upload HPP massal</h4>
+    <p className="sub">Template Excel · semua SKU sekaligus</p>
+    <div className="file"><div className="xl">XLS</div><div><b>HPP_semua_SKU.xlsx</b><small>248 SKU · berhasil diimpor</small></div><span className="ok"><Check size={22} /></span></div>
+    <div className="upbar"><i /></div>
+    <table className="sku"><thead><tr><th>SKU</th><th>HPP</th></tr></thead><tbody>
+      <tr><td>KAOS-OVS-HTM-L</td><td>Rp59.000</td></tr>
+      <tr><td>KAOS-OVS-PTH-M</td><td>Rp57.500</td></tr>
+      <tr><td>HOODIE-ZIP-NVY-XL</td><td>Rp112.000</td></tr>
+    </tbody></table>
+  </Step>,
+  <Step key="4" n="04" short="Lihat laba" title="Laba bersih langsung terlihat" desc="Laba per pesanan dan per SKU muncul otomatis, tersinkron tiap 30 detik. Produk rugi langsung ditandai." dur="Otomatis" url="pesanin.id/dashboard">
+    <h4>Laba bersih</h4>
+    <p className="sub">Hari ini · semua toko Shopee</p>
+    <div className="kpis">
+      <div className="kpi main"><small>Laba bersih hari ini</small><b>Rp2.184.500</b><span className="up">margin 14,2%</span></div>
+      <div className="kpi"><small>Pesanan</small><b>312</b></div>
+      <div className="kpi warn"><small>SKU rugi</small><b>3 SKU</b></div>
+    </div>
+  </Step>,
 ];
 
-const STATS: [string, string, string, string][] = [
-  ["65%", "Lebih hemat", "biaya sistem", "Dibanding biaya langganan sistem omnichannel skala besar yang mencapai puluhan juta."],
-  ["30 Detik", "Sinkronisasi", "0tomatis", "Update pesanan, status pencairan dana, dan stok berjalan otomatis tanpa refresh manual."],
-  ["100%", "Transparansi", "berbasis API", "Hitungan laba bersih diambil langsung dari rincian resmi transaksi."],
+const TESTI = [
+  { img: "/landing/seller-dwiky.webp", name: "Dwiky", shop: "Gembok Jogja", q: "Nggak perlu rekap Excel lagi tiap akhir bulan. Potongan Shopee langsung kebaca, untungnya kelihatan." },
+  { img: "/landing/seller-firman.webp", name: "Firman", shop: "Mstoreku", q: "Baru sadar ada produk yang marginnya tipis banget setelah lihat laba per SKU di Pesanin." },
+  { img: "/landing/seller-tio.webp", name: "Tio", shop: "Pusatotomtifkita", q: "ROAS di Shopee kelihatan bagus, tapi setelah dihitung sama PPN-nya baru tahu iklan mana yang benar-benar untung." },
+];
+
+const FAQ: [string, React.ReactNode][] = [
+  ["Apakah data dan akun Shopee saya aman?", "Pesanin terhubung lewat integrasi resmi Shopee Open Platform. Kami tidak pernah meminta password Shopee-mu, dan kamu bisa mencabut akses kapan saja dari Seller Centre."],
+  ["Seakurat apa dibanding Rincian Dana di Seller Centre?", "Angka laba diambil langsung dari rincian resmi transaksi lewat API Shopee, termasuk 20+ jenis potongan, dari estimasi hingga dana cair."],
+  ["Berapa lama sampai saya bisa melihat laba bersih?", "Sekitar 5 menit: daftar, hubungkan toko Shopee, lalu upload HPP. Setelah itu data pesanan tersinkron otomatis tiap 30 detik."],
+  ["Bagaimana cara mengisi HPP jika produk saya ada ratusan SKU?", "Upload sekaligus lewat template Excel. Cukup sekali; laba setiap pesanan dan varian berikutnya terhitung otomatis."],
+  ["Apa bedanya dengan rekap di Excel atau aplikasi lain?", "Excel harus diperbarui manual setiap hari dan rawan salah hitung potongan. Pesanin membaca potongan langsung dari Shopee, memotong biaya iklan plus PPN, dan menghitung laba per SKU otomatis."],
+  ["Bagaimana cara berhenti berlangganan?", "Kamu bisa berhenti kapan saja dari halaman pengaturan akun."],
+  ["Saya jualan di Instagram, TikTok, atau WhatsApp, bukan Shopee. Bisa?", <>Bisa, lewat jalur Social &amp; Web: landing page builder, checkout COD/QRIS dengan ongkir otomatis, tracking pixel, dan laporan laba setelah iklan. Kamu tidak perlu membayar fitur marketplace yang tidak terpakai. <a href={SOCIAL} style={{ color: "var(--orange)", fontWeight: 600 }}>Lihat jalur Social &amp; Web →</a></>],
 ];
 
 export default function Home() {
   return (
-    <div className={`${geist.className} min-h-screen overflow-x-clip bg-white leading-[1.3] ${INK}`}>
-      <HomeHeader />
+    <div className={`lp ${jakarta.variable}`}>
+      <div className="announce">Integrasi resmi Shopee Open Platform · Data sinkron otomatis tiap 30 detik</div>
 
-      {/* HERO (1:4211) */}
-      <section className="relative overflow-hidden">
-        <img src="/landing/hero-swoosh.png" alt="" aria-hidden className="pointer-events-none absolute right-0 top-[-50px] z-0 hidden h-[342px] w-[310px] object-cover lg:block" />
-        <div className={`${WRAP} relative z-10 flex flex-col gap-[40px] pb-[40px] pt-[24px] lg:flex-row lg:items-start lg:gap-[80px] lg:pb-[80px] lg:pt-[40px]`}>
-          <div className="flex flex-col justify-center gap-[32px] lg:w-[456px] lg:shrink-0">
-            <div className="flex flex-col gap-[24px]">
-              <h1 className="text-[32px] font-bold leading-[42px] sm:leading-[52px] tracking-[0.08px] sm:text-[40px]">
-                Omzet besar belum tentu untung. Lihat <span className="text-[#fe551b]">laba bersihmu</span> setiap hari.
-              </h1>
-              <p className="text-[18px] leading-[23px] tracking-[0.036px]">Satukan pesanan Shopee, checkout web, HPP, dan biaya iklan dalam satu dashboard otomatis.</p>
-            </div>
-            <div className="flex flex-col gap-[12px]">
-              <div className="flex flex-wrap items-center gap-[20px]">
-                <Link href="/register" className="flex items-center justify-center rounded-[32px] bg-[#fe551b] px-[16px] py-[12px] text-[14px] leading-[24px] tracking-[0.028px] text-white transition hover:bg-[#e64a14]">Coba Gratis Sekarang</Link>
-                <DemoLink className={`flex items-center justify-center rounded-[32px] bg-[#efeeed] px-[16px] py-[12px] text-[14px] leading-[24px] tracking-[0.028px] ${INK} transition hover:bg-[#e5e4e3]`}>Jadwalkan Demo</DemoLink>
+      <header className="site">
+        <div className="wrap nav">
+          <a className="logo" href="#top"><img src="/landing/logo-wordmark.webp" alt="Pesanin" width={121} height={26} /></a>
+          <nav className="nav-links" aria-label="Navigasi utama">
+            <a href="#cara-kerja">Cara kerja</a><a href="#hitung">Hitung laba</a><a href="#harga">Harga</a><a href="#faq">FAQ</a>
+          </nav>
+          <div className="nav-right">
+            <a className="textlink nav-login" href="/login">Masuk</a>
+            <a className="btn btn-primary btn-sm" href={REGISTER}>Coba Gratis</a>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero" id="top">
+          <img className="hero-swoosh" src="/landing/hero-swoosh.webp" alt="" aria-hidden="true" width={630} height={694} />
+          <div className="wrap hero-grid">
+            <div>
+              <h1>Omzet besar belum tentu untung. Lihat <span className="accent">laba bersihmu</span> setiap hari.</h1>
+              <p className="lead">Pesanin menghitung otomatis 20+ potongan Shopee, HPP, dan biaya iklan di setiap pesanan. Kamu langsung tahu produk mana yang cuan dan mana yang diam-diam boncos.</p>
+              <div className="hero-cta">
+                <a className="btn btn-primary" href={REGISTER}>Cek Laba Tokoku — Gratis
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></a>
+                <WaLink className="textlink" text="Halo tim Pesanin, saya mau tanya dulu" target="_blank" rel="noopener"><WaIcon />Tanya dulu via WhatsApp</WaLink>
               </div>
-              <p className="flex flex-wrap items-center text-[12px] leading-[18px] tracking-[0.024px]">
-                Gratis selamanya hingga 100 orderan/bulan<span className="w-[21px] text-center text-[14px]" aria-hidden>•</span>Tanpa kartu kredit
-              </p>
+              <div className="micro">
+                {["Terhubung dalam 5 menit", "Gratis hingga 100 order/bulan", "Tanpa kartu kredit"].map((t) => <span key={t}><Check />{t}</span>)}
+              </div>
+              <div className="adoption">
+                <div className="avatars" aria-hidden="true"><i>R</i><i>A</i><i>D</i></div>
+                <div className="adoption-pill">Dipercaya oleh <b>20+ Seller Shopee</b></div>
+              </div>
             </div>
-          </div>
-          <div className="min-w-0 flex-1 rounded-[20px] border border-[#f7f7f7] bg-white p-[11px] shadow-[inset_0_0_12px_rgba(0,0,0,0.025)] max-sm:p-[7px]">
-            <div className="rounded-[12px] border border-[#f5f5f5] bg-white p-[3px]">
-              <HeroDashboard />
-            </div>
-          </div>
-        </div>
-      </section>
 
-      {/* SOCIAL PROOF (1:4231) */}
-      <section className="border-y border-[#efeeed]">
-        <div className={`${WRAP} flex flex-col gap-[24px] py-[32px] lg:flex-row lg:items-center lg:gap-[80px]`}>
-          <p className="shrink-0 text-[16px] leading-[21px] tracking-[0.032px]">Terhubung resmi dengan ekosistem jualanmu:</p>
-          <div className="flex flex-1 flex-wrap items-center justify-between gap-x-[24px] gap-y-[20px] max-lg:justify-start">
-            {LOGOS.map(([src, alt, cls]) => <img key={alt} src={src} alt={alt} className={`shrink-0 ${cls}`} />)}
-          </div>
-        </div>
-      </section>
-
-      {/* SEGMENTASI SOLUSI (1:4251) */}
-      <section id="solusi" className="scroll-mt-4 bg-[#fafafa]">
-        <div className={`${WRAP} flex flex-col items-start gap-[24px] py-[56px] lg:py-[80px]`}>
-          <div className="flex flex-col items-start gap-[16px]">
-            <Eyebrow>SEGMENTASI SOLUSI</Eyebrow>
-            <SectionTitle className="lg:w-[759px]">Dibangun untuk cara jualanmu hari ini. <span className={MUTED}>Pilih kanal utama jualanmu untuk melihat masalah yang kami bereskan</span></SectionTitle>
-          </div>
-          <SegmentTabs />
-        </div>
-      </section>
-
-      {/* KAPABILITAS UTAMA (1:4277) */}
-      <section id="fitur" className="scroll-mt-4">
-        <div className={`${WRAP} flex flex-col gap-[24px] py-[56px] lg:py-[80px]`}>
-          <div className="flex flex-col gap-[16px] lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-col items-start gap-[16px]">
-              <Eyebrow>KAPABILITAS UTAMA</Eyebrow>
-              <SectionTitle className="lg:w-[473px]">Dari pesanan masuk sampai laporan laba, serba otomatis</SectionTitle>
-            </div>
-            <p className="text-[18px] leading-[23px] tracking-[0.036px] lg:w-[517px] lg:text-right">Lima pilar utama yang menggantikan <br className="hidden lg:block" />tumpukan spreadsheet dan langganan aplikasi terpisah.</p>
-          </div>
-          <div className="grid gap-[20px] lg:grid-cols-[815fr_397fr]">
-            <Cap wide icon="/landing/ic-chart-analysis.svg" title="Analitik laba & potongan otomatis" desc="Membaca potongan Shopee serta menghitung HPP per SKU secara otomatis">
-              <Img src="/landing/cap-laba.png" box={`left-[19px] top-[4px] h-[349px] w-[777px] ${SHADOW_300}`} />
-            </Cap>
-            <Cap icon="/landing/ic-cart-checkout.svg" title="Checkout & Landing Page Builder" desc="Halaman penjualan dengan domain sendiri, tarif ongkir 7+ kurir, COD, serta pembayaran QRIS/VA otomatis">
-              <Img src="/landing/cap-domain.png" box={`left-[31px] top-[4px] h-[65px] w-[335px] ${SHADOW_200}`} img="absolute left-[-3.36%] top-[-18.46%] h-[135.38%] w-[103.43%]" />
-              <Img src="/landing/cap-custom-domain.png" box={`left-[58px] top-[89px] h-[96px] w-[319px] ${SHADOW_200}`} img="absolute left-[-4.8%] top-[-13.27%] h-[236.28%] w-[109.87%]" />
-            </Cap>
-          </div>
-          <div className="grid gap-[20px] md:grid-cols-2 lg:grid-cols-3 lg:gap-[20.5px]">
-            <Cap icon="/landing/ic-ads-click.svg" title="Atribusi Iklan & ROAS Nyata" desc="Sinkronisasi biaya Shopee Ads (+PPN 11%) dan Meta Ads untuk melihat kampanye yang menghasilkan profit">
-              <Img src="/landing/cap-ads.png" box="left-[20px] top-[4px] h-[85px] w-[819px]" img="absolute left-[-1.2%] top-[-9.17%] h-[109.17%] w-[101.2%]" />
-              <Img src="/landing/cap-ads.png" box="left-[-233px] top-[105px] h-[81px] w-[786px]" img="absolute left-[-1.2%] top-[-9.17%] h-[109.17%] w-[101.2%]" />
-              <Img src="/landing/cap-ads.png" box="left-[-402px] top-[202px] h-[81px] w-[786px]" img="absolute left-[-1.2%] top-[-9.17%] h-[109.17%] w-[101.2%]" />
-            </Cap>
-            <Cap icon="/landing/ic-message.svg" title="Inbox CRM & Kolaborasi Tim" desc="Satukan chat Shopee dan WhatsApp Business dalam satu layar, lengkap">
-              <Img src="/landing/cap-chat.png" box={`left-[20.5px] top-[4px] h-[331px] w-[1037px] ${SHADOW_200}`} />
-            </Cap>
-            <Cap icon="/landing/ic-report-data.svg" title="Otomasi Agentic & Laporan Keuangan" desc="Pantau perubahan status dana, deteksi dini produk rugi/HPP kosong.">
-              <Img src="/landing/cap-otomasi.png" box="left-[11px] top-[4px] h-[277px] w-[759px]" />
-            </Cap>
-          </div>
-        </div>
-      </section>
-
-      {/* DAMPAK TERUKUR (1:4330) */}
-      <section>
-        <div className={`${WRAP} flex flex-col gap-[24px] py-[56px] lg:py-[80px]`}>
-          <div className="flex flex-col items-start gap-[16px]">
-            <Eyebrow jakarta={false}>DAMPAK TERUKUR</Eyebrow>
-            <SectionTitle className="lg:w-[473px]">Dipercaya Seller <span className={MUTED}>untuk memangkas biaya operasional sistem</span></SectionTitle>
-          </div>
-          <div className="grid gap-[24px] md:grid-cols-3">
-            {STATS.map(([v, a, b, d]) => (
-              <div key={v} className="flex h-[200px] flex-col justify-between rounded-[16px] border border-[#ededed] bg-white p-[20px] lg:h-[265px]">
-                <div className="flex items-start gap-[12px] whitespace-nowrap text-[#1d2127]">
-                  <p className="text-[36px] font-bold leading-[47px]">{v}</p>
-                  <p className="text-[18px] leading-[23px]">{a}<br />{b}</p>
+            <div>
+              <div className="order-card" aria-label="Contoh rincian laba satu pesanan">
+                <div className="order-top">
+                  <div><div className="order-id">Pesanan #240987 · Varian Hitam, L</div><div className="order-prod">Kaos Oversize Cotton Combed</div></div>
+                  <span className="tag tag-shopee">Shopee</span>
                 </div>
-                <p className="text-[16px] leading-[21px] text-[#1e1e1d]">{d}</p>
-              </div>
-            ))}
-          </div>
-          <figure className="flex min-h-[417px] flex-col items-center justify-center gap-[24px] rounded-[16px] p-[20px] text-center">
-            <img src="/landing/testimonial-avatar.png" alt="" width={80} height={80} className="size-[80px] rounded-full" />
-            <blockquote className="max-w-[800px] text-[20px] font-medium leading-[26px] sm:leading-[31px] text-[#1d2127] sm:text-[24px]">
-              “Sebelumnya kami bayar hingga Rp10 juta/bulan di sistem lama dan masih harus rekap laba bersih di Excel. Pindah ke Pesanin memangkas biaya sistem lebih dari separuh, dan laba per SKU langsung terlihat setiap hari.”
-            </blockquote>
-            <figcaption className="flex flex-col items-center gap-[4px] text-[16px] leading-[21px] sm:leading-[23px] sm:text-[18px]">
-              <span className="font-medium text-[#1d2127]">Operasional lead</span>
-              <span className={MUTED}>Brand Retail Multi-Toko · Klien Enterprise Pesanin</span>
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-
-      {/* PAKET & HARGA (1:4359) */}
-      <section id="harga" className="scroll-mt-4 bg-[#fafafa]">
-        <div className={`${WRAP} flex flex-col items-center gap-[24px] py-[56px] lg:py-[80px]`}>
-          <div className="flex w-full flex-col gap-[16px] lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-col items-start gap-[16px]">
-              <Eyebrow>PAKET &amp; HARGA</Eyebrow>
-              <SectionTitle className="lg:w-[473px]">Harga simple yang tumbuh bersama bisnismu.</SectionTitle>
-            </div>
-            <p className="text-[18px] leading-[23px] tracking-[0.036px] lg:w-[517px] lg:text-right">Pilih jalur sesuai cara jualanmu. <br className="hidden lg:block" />Tanpa fitur mubazir, mulai gratis selamanya</p>
-          </div>
-          <PricingPlans />
-
-          <div className="flex w-full flex-col overflow-clip rounded-[16px] bg-white">
-            <div className="flex flex-col items-start gap-[16px] p-[20px]">
-              <span className="rounded-[20px] bg-[#fe551b] px-[8px] py-[6px] text-[12px] font-medium leading-[16px] tracking-[0.24px] text-white">SCALE &amp; ENTERPRISE</span>
-              <p className="text-[16px] font-semibold leading-[21px]">Scale &amp; Enterprise</p>
-              <p className={`text-[12px] leading-[16px] ${MUTED}`}>Untuk big seller, brand, dan agensi dengan <b className={`font-bold ${INK}`}>50.000 – 100.000+</b> order/bulan yang ingin memangkas biaya sistem hingga 65%.</p>
-              <div className="flex flex-wrap gap-x-[20px] gap-y-[8px]">
-                {["Unlimited Toko & Multi-Gudang", "Otomasi Agentic & Deteksi Anomali Penuh", "Dedicated Account & SLA Prioritas"].map((c) => (
-                  <span key={c} className="rounded-[20px] bg-[rgba(254,85,27,0.1)] px-[8px] py-[4px] text-[10px] font-bold leading-[13px] text-[#fe551b]">{c}</span>
-                ))}
+                <div className="rows">
+                  <div className="row"><span className="lbl">Harga jual</span><span className="pos">Rp100.000</span></div>
+                  <div className="row"><span className="lbl">Biaya admin &amp; layanan</span><span className="neg">−Rp14.500</span></div>
+                  <div className="row"><span className="lbl">Program gratis ongkir &amp; voucher</span><span className="neg">−Rp8.000</span></div>
+                  <div className="row"><span className="lbl">Iklan Shopee + PPN 11%</span><span className="neg">−Rp12.300</span></div>
+                  <div className="row"><span className="lbl">HPP (modal barang)</span><span className="neg">−Rp59.000</span></div>
+                  <div className="row total"><span><b>Laba bersih</b></span><HeroProfit /></div>
+                </div>
+                <div className="bar" aria-hidden="true">
+                  {[["59%", "#8a90a2"], ["14.5%", "#fe551b"], ["8%", "#ffa07a"], ["12.3%", "#d63b2f"], ["6.2%", "#0f8a4f"]].map(([w, c]) => <span key={c} style={{ width: w, background: c }} />)}
+                </div>
+                <div className="legend">
+                  {[["#8a90a2", "HPP"], ["#fe551b", "Admin & layanan"], ["#ffa07a", "Ongkir & voucher"], ["#d63b2f", "Iklan"], ["#0f8a4f", "Laba"]].map(([c, t]) => <span key={t}><i style={{ background: c }} />{t}</span>)}
+                </div>
+                <p className="card-note">Contoh ilustrasi. Angka di dashboard diambil dari rincian dana resmi tiap pesananmu.</p>
+                <div className="float-alert">
+                  <div className="dot">!</div>
+                  <div><b>3 SKU rugi minggu ini</b><br /><span style={{ color: "var(--muted)" }}>Total −Rp412.000 setelah iklan</span></div>
+                </div>
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-[12px] px-[20px] pb-[20px]">
-              <p className="text-[16px] leading-[21px]">Dapatkan penawaran khusus</p>
-              <WaLink text="Halo tim Pesanin, saya tertarik paket Scale & Enterprise" target="_blank" rel="noopener noreferrer"
-                className="flex h-[42px] items-center rounded-[20px] border border-[#efeeed] bg-[#fe551b] px-[16px] text-[14px] font-medium leading-[18px] text-white transition hover:bg-[#e64a14]">Hubungi Tim Sales</WaLink>
+          </div>
+        </section>
+
+        <section className="calc" id="hitung">
+          <div className="wrap">
+            <div className="section-head">
+              <span className="eyebrow">Hitung sendiri dalam 10 detik</span>
+              <h2>Dari Rp100.000 yang dibayar pembeli, berapa yang benar-benar jadi milikmu?</h2>
+              <p className="lead">Geser angkanya sesuai produkmu. Pesanin menghitung hal yang sama otomatis untuk <b>setiap</b> pesanan dan SKU.</p>
+            </div>
+            <Calculator />
+          </div>
+        </section>
+
+        <section id="manfaat">
+          <div className="wrap">
+            <div className="section-head">
+              <span className="eyebrow">Kenapa seller pakai Pesanin</span>
+              <h2>Berhenti rekap Excel. Mulai ambil keputusan dari angka yang benar.</h2>
+            </div>
+            <div className="lcards">
+              <article className="lcard c1">
+                <div className="lvis" aria-hidden="true">
+                  <div className="mini">
+                    <div className="mini-h">Laba per SKU <small>Hari ini</small></div>
+                    {[["#ffe1d3", "Kaos Oversize · L", "g", "+Rp6.200"], ["#ffeccc", "Hoodie Zip · XL", "g", "+Rp18.400"], ["#ffdfe3", "Tote Canvas", "r", "−Rp1.300"]].map(([bg, nm, c, v]) => (
+                      <div className="sk-row" key={nm}><span className="thumb" style={{ background: bg }} /><span className="nm">{nm}</span><span className={`val ${c}`}>{v}</span></div>
+                    ))}
+                    <div className="tog"><span className="sw" />20+ potongan terbaca otomatis</div>
+                  </div>
+                </div>
+                <div className="lbody"><div className="lt"><h3>Laba per SKU</h3></div><p>Semua potongan Shopee terbaca dari rincian dana resmi. Laba tiap pesanan dan varian langsung terlihat, tanpa rekap.</p></div>
+              </article>
+              <article className="lcard c2">
+                <div className="lvis" aria-hidden="true">
+                  <div className="pills">
+                    <div className="pill hl">Iklan Hoodie Zip · ROAS 5,1x<small>Laba setelah iklan +Rp1,2 jt</small><span className="ck"><Check w={3} /></span></div>
+                    <div className="pill dim">Iklan Tote Canvas · ROAS 8,2x<small>Ternyata rugi −Rp240 rb</small></div>
+                    <div className="pill sk"><i /></div>
+                  </div>
+                </div>
+                <div className="lbody"><div className="lt"><h3>Iklan yang cuan</h3></div><p>Biaya Shopee Ads plus PPN 11% dipotong dari laba tiap produk. ROAS tinggi belum tentu untung; di sini bedanya terlihat.</p></div>
+              </article>
+              <article className="lcard c3">
+                <div className="lvis" aria-hidden="true">
+                  <div className="mini">
+                    <div className="al-h"><span className="bell"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10 21h4" /></svg></span><b>Peringatan Pesanin</b><span className="badge-s">PERLU CEK</span></div>
+                    <p className="al-q">3 SKU mulai rugi minggu ini</p>
+                    <div className="al-box"><span className="dot">!</span><div className="ln"><span>HPP belum diisi: 4 SKU</span><i /><i style={{ width: "70%" }} /></div></div>
+                  </div>
+                </div>
+                <div className="lbody"><div className="lt"><h3>Alarm boncos</h3></div><p>Dapat peringatan saat produk mulai rugi, HPP belum diisi, atau dana belum cair, sebelum kerugiannya membesar.</p></div>
+              </article>
+            </div>
+            <p className="more-link">Jualan lewat Instagram, TikTok, atau WhatsApp juga? <a href={SOCIAL}>Lihat Pesanin untuk Sosmed &amp; Web →</a></p>
+          </div>
+        </section>
+
+        <section className="how" id="cara-kerja">
+          <div className="wrap">
+            <HowItWorks
+              head={<div><span className="eyebrow">Cara kerja</span><h2>Lihat laba pertamamu dalam 5 menit.<span>Empat langkah, tanpa input pesanan manual.</span></h2></div>}
+              panels={STEPS}
+            />
+          </div>
+        </section>
+
+        <section className="proof" id="bukti">
+          <div className="wrap">
+            <div className="section-head"><span className="eyebrow">Hasil seller</span><h2>Yang ditemukan seller setelah melihat laba bersihnya</h2></div>
+            <div className="stats">
+              <div className="stat"><div className="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7l6 6 4-4 8 8" /><path d="M15 17h6v-6" /></svg></div><div className="num">7<small>SKU</small></div><p>produk rugi ditemukan rata-rata di minggu pertama</p></div>
+              <div className="stat"><div className="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></div><div className="num">6<small>jam</small></div><p>waktu rekap Excel yang dihemat setiap minggu</p></div>
+              <div className="stat"><div className="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg></div><div className="num"><small>Rp</small>4,8<small>miliar</small></div><p>nilai pesanan yang sudah dihitung laba bersihnya</p></div>
+            </div>
+            <p className="stats-note">Rata-rata dari seller Shopee yang memakai Pesanin.</p>
+            <Testimonials>
+              {TESTI.map((t) => (
+                <figure className="t-card" key={t.name}>
+                  <div className="t-head"><img src={t.img} alt={`Foto ${t.name}`} width={70} height={72} /><div><b>{t.name}</b><small>{t.shop}</small></div></div>
+                  <blockquote>{t.q}</blockquote>
+                </figure>
+              ))}
+            </Testimonials>
+          </div>
+        </section>
+
+        <section style={{ padding: "64px 0" }}>
+          <div className="wrap">
+            <div className="band">
+              <div><h2>Cari tahu produk mana yang diam-diam rugi.</h2><p>Hubungkan toko Shopee-mu, lihat laba bersih hari ini. Gratis hingga 100 order/bulan.</p></div>
+              <a className="btn btn-primary" href={REGISTER}>Cek Laba Tokoku — Gratis</a>
             </div>
           </div>
+        </section>
 
-          <div className="flex w-full flex-col gap-[8px] tracking-[0.036px]">
-            <p className="text-[18px] font-bold leading-[23px]">Perluas sesuai kebutuhanmu.</p>
-            <p className="text-[18px] leading-[23px]">Fleksibilitas modul tambahan dan transparansi biaya resmi mitra.</p>
-          </div>
-          <div className="grid w-full gap-[24px] md:grid-cols-2">
-            <div className="flex flex-col gap-[20px] rounded-[16px] border border-[#ededed] bg-white p-[19px]">
-              <div className="flex items-center gap-[20px]">
-                <p className="text-[18px] font-bold leading-[23px] text-[#1d2127]">Bundling Omnichannel</p>
-                <span className="rounded-[20px] bg-[rgba(254,85,27,0.1)] px-[8px] py-[4px] text-[10px] font-medium leading-[13px] text-[#fe551b]">Hemat 30%</span>
+        <section id="harga" style={{ paddingTop: 24 }}>
+          <div className="wrap">
+            <div className="section-head"><span className="eyebrow">Harga</span><h2>Bayar sesuai jumlah pesananmu</h2><p className="lead">Mulai gratis. Naik paket hanya saat tokomu tumbuh.</p></div>
+            <Pricing />
+            <div className="enterprise" id="enterprise">
+              <div>
+                <h3>Scale &amp; Enterprise</h3>
+                <p>Untuk big seller, brand, dan agensi dengan 50.000–100.000+ order/bulan: unlimited toko &amp; multi-gudang, deteksi anomali penuh, dedicated account manager, dan SLA prioritas.</p>
               </div>
-              <p className="text-[16px] leading-[21px] text-[#1e1e1d]">Gabungkan jalur Shopee dan Social/Web sekaligus dalam satu workspace terpusat untuk laporan Laba Rugi lintas kanal.</p>
+              <WaLink className="btn btn-ghost" text="Halo tim Pesanin, saya tertarik paket Scale & Enterprise" target="_blank" rel="noopener">Hubungi Tim Sales</WaLink>
             </div>
-            <div className="flex flex-col gap-[20px] rounded-[16px] border border-[#ededed] bg-white p-[19px]">
-              <p className="text-[18px] font-bold leading-[23px] text-[#1d2127]">Transparansi Biaya Mitra</p>
-              <p className="text-[16px] leading-[21px] text-[#1e1e1d]">Harga belum termasuk PPN 11%. Biaya payment gateway (Midtrans) dan ongkir (RajaOngkir) dibayar langsung sesuai tarif resmi mitra tanpa markup.</p>
-            </div>
+            <p className="fine">Biaya payment gateway (Midtrans) dan ongkir (RajaOngkir) dibayar langsung sesuai tarif resmi mitra, tanpa markup.</p>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* FAQ (1:4579) */}
-      <section id="faq" className="scroll-mt-4">
-        <div className={`${WRAP} flex flex-col items-center gap-[24px] py-[56px] lg:py-[80px]`}>
-          <h2 className="text-center text-[28px] font-bold leading-[36px] sm:leading-[47px] tracking-[0.072px] sm:text-[36px]">Pertanyaan yang sering diajukan</h2>
-          <Faq />
-        </div>
-      </section>
+        <section id="faq" style={{ background: "var(--bg-2)" }}>
+          <div className="wrap">
+            <div className="section-head"><h2>Pertanyaan yang sering diajukan</h2></div>
+            <div className="faq">
+              {FAQ.map(([q, a], i) => <details key={q} open={i === 0}><summary>{q}</summary><div className="ans">{a}</div></details>)}
+            </div>
+          </div>
+        </section>
 
-      {/* CTA (1:4608) */}
-      <section className={`${WRAP} py-[40px]`}>
-        <div className="relative flex flex-col items-center justify-center gap-[48px] overflow-clip rounded-[24px] px-[20px] py-[48px] sm:p-[48px]">
-          <div aria-hidden className="pointer-events-none absolute left-[42.4%] top-[118.77px] size-[215px] rounded-full bg-[rgba(255,214,167,0.4)] blur-[150px]" />
-          <div aria-hidden className="pointer-events-none absolute left-[-34px] top-[204.77px] size-[215px] rounded-full bg-[rgba(254,85,27,0.4)] blur-[150px]" />
-          <div aria-hidden className="pointer-events-none absolute left-[81.8%] top-[226.77px] size-[215px] rounded-full bg-[rgba(254,85,27,0.4)] blur-[150px]" />
-          <div className="relative flex max-w-[800px] flex-col items-center gap-[16px] text-center leading-[1.3]">
-            <h2 className="text-[32px] font-bold sm:text-[40px]">Berhenti menebak untung. Lihat angkanya hari ini.</h2>
-            <p className="max-w-[542px] text-[16px]">Hubungkan tokomu dalam 5 menit dan temukan laba bersih dari setiap pesanan.</p>
+        <section className="final">
+          <div className="wrap">
+            <h2>Berhenti menebak untung.<br />Lihat angkanya hari ini.</h2>
+            <p className="lead">Hubungkan tokomu dalam 5 menit dan temukan laba bersih dari setiap pesanan.</p>
+            <a className="btn btn-primary" href={REGISTER}>Cek Laba Tokoku — Gratis</a>
+            <div className="micro" style={{ justifyContent: "center" }}><span>Gratis hingga 100 order/bulan</span><span>·</span><span>Tanpa kartu kredit</span><span>·</span><span>Integrasi resmi Shopee</span></div>
           </div>
-          <Link href="/register" className="relative flex h-[47px] items-center justify-center gap-[10px] rounded-[20px] bg-[#fe551b] px-[16px] py-[12px] font-sans text-[14px] font-medium leading-[18px] text-white transition hover:bg-[#e64a14]">
-            Coba gratis sekarang <img src="/landing/ic-arrow-right.svg" alt="" width={18} height={18} className="size-[18px]" />
-          </Link>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* FOOTER (1:4621) */}
-      <footer className="relative border-t border-[#ededed] bg-white">
-        <img src="/landing/footer-bg.png" alt="" aria-hidden className="pointer-events-none absolute inset-0 size-full object-cover" />
-        <div className="relative mx-auto flex w-full max-w-[1440px] flex-col gap-[40px] px-4 pt-[56px] sm:px-6 lg:flex-row lg:items-start lg:justify-between lg:px-10 lg:pt-[80px] xl:px-[140px]">
-          <div className="flex flex-col items-start gap-[32px]">
-            <Link href="/" aria-label="Pesanin"><Wordmark className="h-[43px] w-[183px]" /></Link>
-            <p className="max-w-[444px] text-[16px] font-medium leading-[21px]">Pusat kendali pesanan, potongan marketplace, HPP, iklan, dan laba bersih untuk seller online Indonesia.</p>
+      <footer>
+        <div className="wrap">
+          <div className="foot">
+            <div>
+              <a className="logo" href="#top"><img src="/landing/logo-wordmark.webp" alt="Pesanin" width={121} height={26} /></a>
+              <p style={{ marginTop: 12, maxWidth: 320 }}>Hitung laba bersih otomatis untuk seller Shopee: potongan marketplace, HPP, dan iklan dalam satu dashboard.</p>
+            </div>
+            <div><h4>Produk</h4><a href="#manfaat">Manfaat</a><a href="#hitung">Kalkulator laba</a><a href="#harga">Harga</a><a href={SOCIAL}>Untuk Sosmed &amp; Web</a><a href="/blog">Blog</a></div>
+            <div><h4>Akun</h4><a href="/login">Masuk</a><a href={REGISTER}>Coba Gratis</a><WaLink target="_blank" rel="noopener">WhatsApp Support</WaLink></div>
+            <div><h4>Kontak &amp; Legal</h4><a href="mailto:admin@pesanin.id">admin@pesanin.id</a><a href="/privacy-policy">Kebijakan Privasi</a><a href="/terms-of-service">Ketentuan Layanan</a></div>
           </div>
-          <div className="grid grid-cols-2 gap-x-[40px] gap-y-[32px] text-[16px] leading-[21px] sm:flex sm:gap-[80px]">
-            <div className="flex flex-col items-start gap-[12px]">
-              <p className="font-semibold">Platform Overview</p>
-              <Link href="#solusi" className="hover:text-[#fe551b]">Masalah &amp; Solusi</Link>
-              <Link href="#fitur" className="hover:text-[#fe551b]">5 Kapabilitas</Link>
-              <Link href="#harga" className="hover:text-[#fe551b]">Paket &amp; Harga</Link>
-            </div>
-            <div className="flex flex-col items-start gap-[12px]">
-              <p className="font-semibold">Akun</p>
-              <Link href="/login" className="hover:text-[#fe551b]">Masuk Dashboard</Link>
-              <Link href="/register" className="hover:text-[#fe551b]">Coba Gratis</Link>
-              <DemoLink className="hover:text-[#fe551b]">Jadwalkan Demo</DemoLink>
-            </div>
-            <div className="flex flex-col items-start gap-[12px]">
-              <p className="font-semibold">Kontak &amp; Legal</p>
-              <a href="mailto:admin@pesanin.id" className="hover:text-[#fe551b]">admin@pesanin.id</a>
-              <Link href="/privacy-policy" className="hover:text-[#fe551b]">Kebijakan Privasi</Link>
-              <Link href="/terms-of-service" className="hover:text-[#fe551b]">Ketentuan Layanan</Link>
-            </div>
-          </div>
-        </div>
-        <div className="relative mt-[40px] flex items-center justify-center bg-[#fe551b] px-4 py-[12px]">
-          <p className="text-center text-[11px] leading-[14.67px] text-white">© 2026 Pesanin (pesanin.id). Seluruh hak cipta dilindungi.</p>
+          <p className="copy">© {new Date().getFullYear()} Pesanin (pesanin.id)</p>
         </div>
       </footer>
+
+      <StickyCta />
     </div>
   );
 }
