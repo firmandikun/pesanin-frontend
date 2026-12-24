@@ -78,7 +78,7 @@ export function HowItWorks({ head, panels }: { head: React.ReactNode; panels: Re
   const pick = (i: number) => {
     go(i);
     const g = gal.current, p = g?.children[(i + n) % n] as HTMLElement | undefined;
-    if (g && p && mobile()) g.scrollTo({ left: p.offsetLeft - g.offsetLeft - 24, behavior: "smooth" });
+    if (g && p && mobile()) g.scrollTo({ left: p.offsetLeft - g.offsetLeft - parseFloat(getComputedStyle(g).paddingLeft), behavior: "smooth" });
   };
   const G = [12, 1.9, 0.9, 0.25];
   return (
