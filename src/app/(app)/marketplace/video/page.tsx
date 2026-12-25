@@ -1,16 +1,17 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { CalendarClock, CheckCircle2, Clapperboard, Download, Link2, Loader2, RefreshCcw, Send, Store, Trash2, Unplug, Video } from "lucide-react";
+import { CalendarClock, CheckCircle2, Clapperboard, Download, Image as ImageIcon, Link2, Loader2, RefreshCcw, Send, Sparkles, Store, Trash2, Unplug, Video } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog, DialogActions, PageHead, Panel, SearchBox } from "@/components/organisms/features/kit";
 import { api, ApiError, Paginated, rupiah } from "@/lib/api";
 
-/* Video Shopee: video vertikal dari foto produk sendiri (template, dirender di server), lalu posting ke Shopee Video. */
+/* Video Shopee: video vertikal dan foto feed dari foto produk sendiri (template, dirender di server), teks jualan oleh AI (Claude), lalu posting ke Shopee Video. */
 
 type Account = { id: number; shop_id: number | null; shop_name: string; status: string; error: string | null };
 type Template = { id: string; name: string; desc: string };
-type Status = { configured: boolean; environment: "live" | "sandbox"; accounts: Account[]; templates: Template[] };
+type Status = { configured: boolean; ai: boolean; environment: "live" | "sandbox"; accounts: Account[]; templates: Template[] };
+type Copy = { title: string; hook: string; bullets: string[]; cta: string; caption: string; badge: string; remaining: number };
 type Listing = { id: number; item_id: number; name: string; price: number; image: string | null; shop?: { shop_name: string } };
 type VideoRow = {
   id: number; title: string; template: string; status: string; error: string | null; shop: { id: number; shop_name: string } | null;
@@ -25,6 +26,8 @@ const STATUS: Record<string, [string, string]> = {
 };
 const BUSY = ["queued", "rendering", "uploading"];
 const msg = (e: unknown, fb: string) => (e instanceof ApiError ? e.message : fb);
+const aiCopy = (json: { listing_id?: number; video_id?: number; original_price?: number }) => api<Copy>("/shopee-video/ai-copy", { method: "POST", json });
+const digits = (v?: string) => (v ? Number(v.replace(/\D/g, "")) || undefined : undefined);
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "");
 
 export default function ShopeeVideoPage() {
@@ -33,7 +36,7 @@ export default function ShopeeVideoPage() {
 
 function VideoPage() {
   const sp = useSearchParams();
-  const [tab, setTab] = useState<"make" | "list">("make");
+  const [tab, setTab] = useState<"make" | "feed" | "list">("make");
   const [st, setSt] = useState<Status | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -79,46 +82,103 @@ function VideoPage() {
       </Panel>
 
       <div className="flex gap-1 border-b border-slate-200">
-        {([["make", "Buat Video"], ["list", "Daftar Video"]] as const).map(([k, l]) => (
+        {([["make", "Buat Video"], ["feed", "Foto Feed"], ["list", "Daftar Video"]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === k ? "border-brand-600 text-brand-600" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</button>
         ))}
       </div>
 
-      {tab === "make" ? <MakeVideos templates={st?.templates ?? []} onMade={() => setTab("list")} /> : <VideoList accounts={st?.accounts.filter((a) => a.status === "active") ?? []} />}
+      {tab === "make" ? <MakeVideos templates={st?.templates ?? []} ai={!!st?.ai} onMade={() => setTab("list")} />
+        : tab === "feed" ? <FeedMaker ai={!!st?.ai} />
+        : <VideoList accounts={st?.accounts.filter((a) => a.status === "active") ?? []} ai={!!st?.ai} />}
     </div>
   );
 }
 
-function MakeVideos({ templates, onMade }: { templates: Template[]; onMade: () => void }) {
+type VideoTexts = { title?: string; original_price?: string; bullets?: string; cta?: string };
+
+/** Product grid from the synced Shopee listings (one card per product, not per variant). */
+function ProductPicker({ selected, onToggle, title, max }: { selected: Record<number, Listing>; onToggle: (l: Listing) => void; title: string; max: number }) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sel, setSel] = useState<Record<number, Listing>>({});
-  const [template, setTemplate] = useState("showcase");
-  const [texts, setTexts] = useState<Record<number, { original_price?: string; bullets?: string }>>({});
-  const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
 
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(() => {
       api<{ listings: Paginated<Listing> }>(`/marketplace/listings?per_page=60${q ? `&search=${encodeURIComponent(q)}` : ""}`)
-        .then((d) => setRows(d.listings.data.filter((l, i, a) => a.findIndex((x) => x.item_id === l.item_id) === i)))
+        .then((d) => { setErr(""); setRows(d.listings.data.filter((l, i, a) => a.findIndex((x) => x.item_id === l.item_id) === i)); })
         .catch((e) => setErr(msg(e, "Gagal memuat produk"))).finally(() => setLoading(false));
     }, 250);
     return () => clearTimeout(t);
   }, [q]);
 
+  const n = Object.keys(selected).length;
+  return (
+    <Panel className="p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold text-navy">{title} {max > 1 && <span className="font-normal text-slate-500">({n}/{max})</span>}</p>
+        <SearchBox value={q} onChange={setQ} placeholder="Cari nama atau SKU" />
+      </div>
+      {err && <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+      {loading ? <p className="flex items-center gap-2 py-10 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" />Memuat produk…</p>
+        : rows.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Belum ada produk Shopee. Sinkronkan toko di Daftar Toko.</p>
+        : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {rows.map((l) => {
+              const on = !!selected[l.id];
+              return (
+                <button key={l.id} onClick={() => onToggle(l)} className={`overflow-hidden rounded-lg border text-left transition ${on ? "border-brand-500 ring-2 ring-brand-200" : "border-slate-200 hover:border-slate-300"}`}>
+                  <div className="relative aspect-square bg-slate-100">
+                    {l.image && <img src={l.image} alt="" className="size-full object-cover" loading="lazy" />}
+                    {on && <CheckCircle2 size={22} className="absolute right-2 top-2 rounded-full bg-white text-brand-600" />}
+                  </div>
+                  <div className="p-2"><p className="line-clamp-2 text-xs font-medium text-slate-800">{l.name}</p><p className="mt-1 text-xs font-semibold text-brand-600">{rupiah(l.price)}</p></div>
+                </button>
+              );
+            })}
+          </div>}
+    </Panel>
+  );
+}
+
+function AiButton({ busy, onClick, label = "Teks AI" }: { busy: boolean; onClick: () => void; label?: string }) {
+  return (
+    <button type="button" onClick={onClick} disabled={busy} className="inline-flex h-7 items-center gap-1 rounded-md bg-violet-50 px-2 text-xs font-semibold text-violet-700 hover:bg-violet-100 disabled:opacity-60">
+      {busy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}{label}
+    </button>
+  );
+}
+
+function MakeVideos({ templates, ai, onMade }: { templates: Template[]; ai: boolean; onMade: () => void }) {
+  const [sel, setSel] = useState<Record<number, Listing>>({});
+  const [template, setTemplate] = useState("showcase");
+  const [texts, setTexts] = useState<Record<number, VideoTexts>>({});
+  const [aiBusy, setAiBusy] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+
   const chosen = Object.values(sel);
   const toggle = (l: Listing) => setSel((s) => { const n = { ...s }; if (n[l.id]) delete n[l.id]; else if (Object.keys(n).length < 20) n[l.id] = l; return n; });
+  const setText = (id: number, patch: VideoTexts) => setTexts((t) => ({ ...t, [id]: { ...t[id], ...patch } }));
+
+  const writeAi = async (l: Listing) => {
+    setAiBusy(l.id); setErr("");
+    try {
+      const c = await aiCopy({ listing_id: l.id, original_price: digits(texts[l.id]?.original_price) });
+      setText(l.id, { title: c.title, bullets: c.bullets.join("\n"), cta: c.cta });
+    } catch (e) { setErr(msg(e, "Gagal membuat teks AI")); } finally { setAiBusy(null); }
+  };
 
   const make = async () => {
     setSaving(true); setErr("");
     try {
-      const t: Record<number, { original_price?: number; bullets?: string[] }> = {};
+      const t: Record<number, { title?: string; original_price?: number; bullets?: string[]; cta?: string }> = {};
       for (const l of chosen) {
         const x = texts[l.id] ?? {};
-        t[l.id] = { original_price: x.original_price ? Number(x.original_price.replace(/\D/g, "")) : undefined, bullets: (x.bullets ?? "").split("\n").map((s) => s.trim()).filter(Boolean) };
+        t[l.id] = {
+          title: x.title?.trim() || undefined, original_price: digits(x.original_price), cta: x.cta?.trim() || undefined,
+          bullets: (x.bullets ?? "").split("\n").map((s) => s.trim()).filter(Boolean),
+        };
       }
       await api("/shopee-video/videos", { method: "POST", json: { listing_ids: chosen.map((l) => l.id), template, texts: t } });
       setSel({}); setTexts({}); onMade();
@@ -127,28 +187,7 @@ function MakeVideos({ templates, onMade }: { templates: Template[]; onMade: () =
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-      <Panel className="p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="font-semibold text-navy">1. Pilih produk <span className="font-normal text-slate-500">({chosen.length}/20)</span></p>
-          <SearchBox value={q} onChange={setQ} placeholder="Cari nama atau SKU" />
-        </div>
-        {loading ? <p className="flex items-center gap-2 py-10 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" />Memuat produk…</p>
-          : rows.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Belum ada produk Shopee. Sinkronkan toko di Daftar Toko.</p>
-          : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {rows.map((l) => {
-                const on = !!sel[l.id];
-                return (
-                  <button key={l.id} onClick={() => toggle(l)} className={`overflow-hidden rounded-lg border text-left transition ${on ? "border-brand-500 ring-2 ring-brand-200" : "border-slate-200 hover:border-slate-300"}`}>
-                    <div className="relative aspect-square bg-slate-100">
-                      {l.image && <img src={l.image} alt="" className="size-full object-cover" loading="lazy" />}
-                      {on && <CheckCircle2 size={22} className="absolute right-2 top-2 rounded-full bg-white text-brand-600" />}
-                    </div>
-                    <div className="p-2"><p className="line-clamp-2 text-xs font-medium text-slate-800">{l.name}</p><p className="mt-1 text-xs font-semibold text-brand-600">{rupiah(l.price)}</p></div>
-                  </button>
-                );
-              })}
-            </div>}
-      </Panel>
+      <ProductPicker title="1. Pilih produk" selected={sel} onToggle={toggle} max={20} />
 
       <div className="space-y-4">
         <Panel className="p-4">
@@ -161,19 +200,30 @@ function MakeVideos({ templates, onMade }: { templates: Template[]; onMade: () =
               </label>
             ))}
           </div>
-          <p className="mt-3 text-xs text-slate-500">Video vertikal 9:16, ±10–15 detik, dari foto produk Shopee-mu (hingga 5 foto). Bukan konten AI.</p>
+          <p className="mt-3 text-xs text-slate-500">Video vertikal 9:16, ±10–15 detik, dari foto produk Shopee-mu (hingga 5 foto).</p>
         </Panel>
 
-        {chosen.length > 0 && (template === "promo" || template === "fitur") && (
+        {chosen.length > 0 && (
           <Panel className="space-y-3 p-4">
-            <p className="font-semibold text-navy">3. Teks tambahan</p>
-            {chosen.map((l) => (
-              <div key={l.id} className="space-y-1.5 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
-                <p className="line-clamp-1 text-xs font-medium text-slate-700">{l.name}</p>
-                {template === "promo" && <input className="input h-9 w-full text-sm" inputMode="numeric" placeholder={`Harga sebelum diskon (sekarang ${rupiah(l.price)})`} value={texts[l.id]?.original_price ?? ""} onChange={(e) => setTexts({ ...texts, [l.id]: { ...texts[l.id], original_price: e.target.value } })} />}
-                {template === "fitur" && <textarea className="input min-h-20 w-full py-2 text-sm" placeholder={"Satu keunggulan per baris, maks. 5\nmis. Bahan katun adem"} value={texts[l.id]?.bullets ?? ""} onChange={(e) => setTexts({ ...texts, [l.id]: { ...texts[l.id], bullets: e.target.value } })} />}
-              </div>
-            ))}
+            <div>
+              <p className="font-semibold text-navy">3. Teks video <span className="font-normal text-slate-400">(opsional)</span></p>
+              {ai && <p className="text-xs text-slate-500">Klik <b>Teks AI</b> agar judul, keunggulan, dan ajakan beli ditulis otomatis. Periksa lagi sebelum dipakai.</p>}
+            </div>
+            {chosen.map((l) => {
+              const x = texts[l.id] ?? {};
+              return (
+                <div key={l.id} className="space-y-1.5 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="line-clamp-1 text-xs font-medium text-slate-700">{l.name}</p>
+                    {ai && <AiButton busy={aiBusy === l.id} onClick={() => writeAi(l)} />}
+                  </div>
+                  <input className="input h-9 w-full text-sm" maxLength={120} placeholder="Judul di video (default: nama produk)" value={x.title ?? ""} onChange={(e) => setText(l.id, { title: e.target.value })} />
+                  {template === "promo" && <input className="input h-9 w-full text-sm" inputMode="numeric" placeholder={`Harga sebelum diskon (sekarang ${rupiah(l.price)})`} value={x.original_price ?? ""} onChange={(e) => setText(l.id, { original_price: e.target.value })} />}
+                  {template === "fitur" && <textarea className="input min-h-20 w-full py-2 text-sm" placeholder={"Satu keunggulan per baris, maks. 5\nmis. Bahan katun adem"} value={x.bullets ?? ""} onChange={(e) => setText(l.id, { bullets: e.target.value })} />}
+                  <input className="input h-9 w-full text-sm" maxLength={80} placeholder="Ajakan beli di akhir video (opsional)" value={x.cta ?? ""} onChange={(e) => setText(l.id, { cta: e.target.value })} />
+                </div>
+              );
+            })}
           </Panel>
         )}
 
@@ -186,7 +236,120 @@ function MakeVideos({ templates, onMade }: { templates: Template[]; onMade: () =
   );
 }
 
-function VideoList({ accounts }: { accounts: Account[] }) {
+const FEED_TEMPLATES = [
+  { id: "promo", name: "Promo", desc: "Foto penuh, panel warna, badge HEMAT %" },
+  { id: "clean", name: "Katalog", desc: "Rapi, foto dalam kartu, harga di kanan" },
+  { id: "bold", name: "Bold", desc: "Judul besar di atas foto blur" },
+  { id: "split", name: "Split", desc: "Kolom warna berisi keunggulan" },
+] as const;
+const FEED_SIZES = [["1:1", "1:1 Feed"], ["3:4", "3:4"], ["4:5", "4:5 IG"], ["9:16", "9:16 Story"]] as const;
+type FeedResult = { template: string; image?: string; filename?: string; error?: string };
+
+function FeedMaker({ ai }: { ai: boolean }) {
+  const [sel, setSel] = useState<Record<number, Listing>>({});
+  const product = Object.values(sel)[0];
+  const [tpls, setTpls] = useState<string[]>(["promo"]);
+  const [size, setSize] = useState("1:1");
+  const [f, setF] = useState({ title: "", price: "", original_price: "", badge: "", bullets: "", color: "#EE4D2D" });
+  const [results, setResults] = useState<FeedResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const pick = (l: Listing) => {
+    setSel((s) => (s[l.id] ? {} : { [l.id]: l }));
+    setF((x) => ({ ...x, title: "", price: "", original_price: "", badge: "", bullets: "" }));
+    setResults([]);
+  };
+  const toggleTpl = (id: string) => setTpls((t) => (t.includes(id) ? (t.length > 1 ? t.filter((x) => x !== id) : t) : [...t, id]));
+
+  const writeAi = async () => {
+    if (!product) return;
+    setAiBusy(true); setErr("");
+    try {
+      const c = await aiCopy({ listing_id: product.id, original_price: digits(f.original_price) });
+      setF((x) => ({ ...x, title: c.title, badge: c.badge, bullets: c.bullets.join("\n") }));
+    } catch (e) { setErr(msg(e, "Gagal membuat teks AI")); } finally { setAiBusy(false); }
+  };
+
+  const render = async () => {
+    if (!product) return;
+    setBusy(true); setErr(""); setResults([]);
+    const body = {
+      listing_id: product.id, size, title: f.title.trim() || undefined, price: digits(f.price), original_price: digits(f.original_price),
+      badge: f.badge.trim() || undefined, color: f.color, bullets: f.bullets.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 4),
+    };
+    const out = await Promise.all(tpls.map((template) => api<{ image: string; filename: string }>("/shopee-video/feed", { method: "POST", json: { ...body, template } })
+      .then((r) => ({ template, ...r }) as FeedResult).catch((e) => ({ template, error: msg(e, "Gagal membuat gambar") }))));
+    setResults(out); setBusy(false);
+  };
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+      <ProductPicker title="1. Pilih satu produk" selected={sel} onToggle={pick} max={1} />
+
+      <div className="space-y-4">
+        <Panel className="space-y-3 p-4">
+          <p className="font-semibold text-navy">2. Template & ukuran</p>
+          <div className="grid grid-cols-2 gap-2">
+            {FEED_TEMPLATES.map((t) => (
+              <label key={t.id} className={`flex cursor-pointer gap-2 rounded-lg border p-2.5 ${tpls.includes(t.id) ? "border-brand-500 bg-brand-50/50" : "border-slate-200"}`}>
+                <input type="checkbox" className="mt-0.5 accent-brand-600" checked={tpls.includes(t.id)} onChange={() => toggleTpl(t.id)} />
+                <span><b className="text-sm text-navy">{t.name}</b><span className="block text-[11px] leading-tight text-slate-500">{t.desc}</span></span>
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {FEED_SIZES.map(([k, l]) => (
+              <button key={k} onClick={() => setSize(k)} className={`h-8 rounded-lg border px-3 text-xs font-semibold ${size === k ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-200 text-slate-600"}`}>{l}</button>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel className="space-y-2 p-4">
+          <div className="flex items-center justify-between">
+            <p className="font-semibold text-navy">3. Teks</p>
+            {ai && product && <AiButton busy={aiBusy} onClick={writeAi} label="Tulis dengan AI" />}
+          </div>
+          {!product ? <p className="text-sm text-slate-500">Pilih produk dulu.</p> : <>
+            <input className="input h-9 w-full text-sm" maxLength={80} placeholder={`Judul (default: ${product.name.slice(0, 40)}…)`} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+            <div className="grid grid-cols-2 gap-2">
+              <input className="input h-9 w-full text-sm" inputMode="numeric" placeholder={`Harga (${rupiah(product.price)})`} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
+              <input className="input h-9 w-full text-sm" inputMode="numeric" placeholder="Harga coret" value={f.original_price} onChange={(e) => setF({ ...f, original_price: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <input className="input h-9 w-full text-sm" maxLength={20} placeholder="Badge, mis. GRATIS ONGKIR" value={f.badge} onChange={(e) => setF({ ...f, badge: e.target.value })} />
+              <input type="color" aria-label="Warna aksen" className="h-9 w-12 cursor-pointer rounded-lg border border-slate-200" value={f.color} onChange={(e) => setF({ ...f, color: e.target.value })} />
+            </div>
+            <textarea className="input min-h-20 w-full py-2 text-sm" placeholder={"Keunggulan, satu per baris (maks. 4)\nDipakai template Katalog & Split"} value={f.bullets} onChange={(e) => setF({ ...f, bullets: e.target.value })} />
+          </>}
+        </Panel>
+
+        {err && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+        <button onClick={render} disabled={!product || busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <ImageIcon size={16} />}Buat {tpls.length} Gambar
+        </button>
+      </div>
+
+      {results.length > 0 && (
+        <Panel className="p-4 lg:col-span-2">
+          <p className="mb-3 font-semibold text-navy">Hasil</p>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {results.map((r) => (
+              <div key={r.template} className="space-y-2">
+                {r.image ? <img src={r.image} alt={`Feed ${r.template}`} className="w-full rounded-lg border border-slate-200" />
+                  : <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{r.error}</p>}
+                {r.image && <a href={r.image} download={r.filename} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Download size={14} />Unduh {FEED_TEMPLATES.find((t) => t.id === r.template)?.name}</a>}
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+    </div>
+  );
+}
+
+function VideoList({ accounts, ai }: { accounts: Account[]; ai: boolean }) {
   const [data, setData] = useState<Paginated<VideoRow> | null>(null);
   const [page, setPage] = useState(1);
   const [publishing, setPublishing] = useState<VideoRow | null>(null);
@@ -244,12 +407,12 @@ function VideoList({ accounts }: { accounts: Account[] }) {
           <button disabled={page >= data.last_page} onClick={() => setPage(page + 1)} className="h-9 rounded-lg border border-slate-200 px-3 text-sm disabled:opacity-40">Berikutnya</button>
         </div>
       )}
-      {publishing && <PublishDialog video={publishing} accounts={accounts} onClose={() => setPublishing(null)} onDone={() => { setPublishing(null); load(); }} />}
+      {publishing && <PublishDialog video={publishing} accounts={accounts} ai={ai} onClose={() => setPublishing(null)} onDone={() => { setPublishing(null); load(); }} />}
     </>
   );
 }
 
-function PublishDialog({ video, accounts, onClose, onDone }: { video: VideoRow; accounts: Account[]; onClose: () => void; onDone: () => void }) {
+function PublishDialog({ video, accounts, ai, onClose, onDone }: { video: VideoRow; accounts: Account[]; ai: boolean; onClose: () => void; onDone: () => void }) {
   const [account, setAccount] = useState(String(accounts.find((a) => a.shop_id === video.shop?.id)?.id ?? accounts[0]?.id ?? ""));
   const [caption, setCaption] = useState(video.caption ?? video.title.slice(0, 150));
   const [items, setItems] = useState((video.linked_item_ids ?? []).join(", "));
@@ -257,6 +420,13 @@ function PublishDialog({ video, accounts, onClose, onDone }: { video: VideoRow; 
   const [at, setAt] = useState("");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const writeCaption = async () => {
+    setAiBusy(true); setErr("");
+    try { const c = await aiCopy({ video_id: video.id }); setCaption(c.caption.slice(0, 150)); }
+    catch (e) { setErr(msg(e, "Gagal membuat caption AI")); } finally { setAiBusy(false); }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true); setErr("");
@@ -272,7 +442,7 @@ function PublishDialog({ video, accounts, onClose, onDone }: { video: VideoRow; 
       <form onSubmit={submit} className="space-y-3 text-sm">
         <label className="block"><span className="mb-1 block font-medium text-slate-700">Akun toko</span>
           <select className="input h-10 w-full" value={account} onChange={(e) => setAccount(e.target.value)}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.shop_name}</option>)}</select></label>
-        <label className="block"><span className="mb-1 flex justify-between font-medium text-slate-700">Caption <span className="font-normal text-slate-400">{caption.length}/150</span></span>
+        <label className="block"><span className="mb-1 flex items-center justify-between gap-2 font-medium text-slate-700">Caption <span className="flex items-center gap-2 font-normal text-slate-400">{ai && <AiButton busy={aiBusy} onClick={writeCaption} label="Caption AI" />}{caption.length}/150</span></span>
           <textarea className="input min-h-20 w-full py-2" maxLength={150} value={caption} onChange={(e) => setCaption(e.target.value)} /></label>
         <label className="block"><span className="mb-1 block font-medium text-slate-700">ID produk yang ditautkan (maks. 6)</span>
           <input className="input h-10 w-full" value={items} onChange={(e) => setItems(e.target.value)} placeholder="mis. 12345, 67890" /></label>
