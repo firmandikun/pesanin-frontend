@@ -1,5 +1,5 @@
 "use client";
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, HeartPulse, Loader2, Package, RefreshCcw, ShieldAlert, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, HeartPulse, Loader2, Package, RefreshCcw, ShieldAlert, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ShopeeMark } from "@/components/atoms/ChannelBadge";
@@ -207,7 +207,7 @@ function ShopHealth({ h }: { h: Health }) {
                   <li key={l.item_id} className="flex items-center gap-3 py-2">
                     {l.image ? <img src={l.image} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400"><Package size={16} /></span>}
                     <span className="min-w-0 flex-1"><b className="block truncate text-slate-700">{l.name}</b><span className="text-xs text-rose-600">{l.reason}</span></span>
-                    <a href={`https://seller.shopee.co.id/portal/product/${l.item_id}`} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#ee4d2d]">Perbaiki<ExternalLink size={12} /></a>
+                    <Link href={`/marketplace/publish?edit_shop=${h.shop.id}&edit_item=${l.item_id}`} className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#ee4d2d]">Perbaiki</Link>
                   </li>
                 ))}
               </ul>

@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import Link from "next/link";
 import {
   AlertTriangle, Calculator, Check, CheckCircle2, ChevronDown, ChevronUp,
-  Archive, BarChart3, Eye, Hash, ExternalLink, Loader2, Package, Pencil, Plus, RefreshCcw, Rocket, Search, Tag, X,
+  Archive, BarChart3, Eye, Hash, Loader2, Package, Pencil, Plus, RefreshCcw, Rocket, Search, Tag, X,
 } from "lucide-react";
 import { addToBoost, BoostPanel, PriceDialog, SkuDialog, StatLine, TextDialog, type ItemStat } from "@/components/organisms/features/marketplace/ProductTools";
 import { BulkCostDialog } from "@/components/organisms/features/marketplace/BulkCostDialog";
@@ -588,7 +588,7 @@ function Products() {
                     ]} />
                     <Link href={`/marketplace/ads?shop=${first.marketplace_shop_id}`} className="flex h-9 flex-1 items-center justify-center rounded-lg border border-slate-200 text-[13px] text-slate-700">Iklankan</Link>
                     <button onClick={() => (g.length > 1 ? setVarItem({ shop: first.marketplace_shop_id, item: first.item_id, name: first.name }) : setPriceKeys([key]))} className="flex h-9 flex-1 items-center justify-center rounded-lg border border-slate-200 text-[13px] text-slate-700">Harga/Stok</button>
-                    <button onClick={() => setTextItem({ shop: first.marketplace_shop_id, item: first.item_id })} className="flex h-9 flex-1 items-center justify-center rounded-lg border border-[#ee4d2d] text-[13px] font-medium text-[#ee4d2d]">Ubah</button>
+                    <Link href={`/marketplace/publish?edit_shop=${first.marketplace_shop_id}&edit_item=${first.item_id}`} className="flex h-9 flex-1 items-center justify-center rounded-lg border border-[#ee4d2d] text-[13px] font-medium text-[#ee4d2d]">Ubah</Link>
                   </div>
                 )}
               </div>
@@ -729,14 +729,12 @@ function Products() {
                       <div className="space-y-1.5 text-[13px]">
                         {!first.shop.is_demo && (
                           <>
-                            <a
-                              href={sellerCentreUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <Link
+                              href={`/marketplace/publish?edit_shop=${first.marketplace_shop_id}&edit_item=${first.item_id}`}
                               className="flex items-center gap-1 font-medium text-sky-600 hover:text-sky-700 hover:underline"
                             >
-                              Ubah <ExternalLink size={11} />
-                            </a>
+                              Ubah
+                            </Link>
                             <MoreMenu items={[
                               ["Judul & Deskripsi", () => setTextItem({ shop: first.marketplace_shop_id, item: first.item_id })],
                               ["Ubah Harga", () => setPriceKeys([key])],
@@ -747,6 +745,7 @@ function Products() {
                               [boosted.has(key) ? "Sudah di Naikkan Otomatis" : "Naikkan Produk", boosted.has(key) ? null : () => boostKeys([key])],
                               [first.status === "UNLIST" ? "Tampilkan" : "Arsipkan", () => setListed(first.status !== "UNLIST", [key])],
                               ["Lihat Iklan", `/marketplace/ads?shop=${first.marketplace_shop_id}`],
+                              ["Buka di Seller Centre", sellerCentreUrl],
                               ["Hapus Produk", () => deleteItem(first.marketplace_shop_id, first.item_id, first.name)],
                             ]} />
                           </>

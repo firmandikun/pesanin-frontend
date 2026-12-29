@@ -22,14 +22,17 @@ type Img = { id: string; url: string; name: string };
 type VideoUpload = { video_upload_id: string; name: string; size: number };
 type Answer = { value_ids: number[]; text: string; unit: string; custom?: boolean };
 type Tier = { name: string; options: string[]; option_images?: (Img | null)[] };
-type Model = { index: number[]; price: number; stock: number; cost_price?: number; sku: string };
+type Model = { index: number[]; price: number; stock: number; cost_price?: number; sku: string; model_id?: number };
 type Wholesale = { min: number; max: number; price: number };
 type CopySource = {
   source: { shop_id: number; shop_name: string; item_id: number }; name: string; description: string; category: Cat | null; brand_id: number; images: string[];
+  image_ids?: string[]; item_status?: string | null;
   attributes: { id: number; value_ids: number[]; text: string; unit: string }[]; price: number; stock: number; sku: string;
-  tiers: Tier[]; models: Model[]; wholesale: Wholesale[]; weight: number; dims: { length: string; width: string; height: string };
+  tiers: (Tier & { option_image_urls?: (string | null)[] })[]; models: Model[]; wholesale: Wholesale[]; weight: number; dims: { length: string; width: string; height: string };
   condition: "NEW" | "USED"; dangerous: boolean; pre_order: boolean; days_to_ship: number; gtin: string | null;
 };
+/** Shopee image URL → its image_id (last path segment), so "Ubah produk" keeps photos without uploading them again. */
+const shopeeImg = (url: string, id?: string): Img => ({ id: id || (url.split("/").pop() ?? "").split(/[?_]/)[0], url, name: "foto" });
 type Result = { state: "wait" | "run" | "ok" | "fail"; message?: string; item_id?: number; status?: string; shopee_status?: string; seller_centre_url?: string; checking?: boolean };
 /** Isian form yang disimpan ke Kotak Koleksi (meta.form), dipulihkan saat dibuka lagi. */
 type CollectForm = {
@@ -245,7 +248,13 @@ function Publish() {
   // "Salin ke toko lain": ?copy_shop=<shop>&copy_item=<item> prefills the form from an existing Shopee product.
   const copyShop = Number(sp.get("copy_shop") || 0);
   const copyItem = Number(sp.get("copy_item") || 0);
-  const [copying, setCopying] = useState(!!(copyShop && copyItem));
+  // "Ubah produk": ?edit_shop=<shop>&edit_item=<item> loads the product the same way, then saves onto that item.
+  const editShop = Number(sp.get("edit_shop") || 0);
+  const editItem = Number(sp.get("edit_item") || 0);
+  const isEdit = !!(editShop && editItem);
+  const srcShop = isEdit ? editShop : copyShop;
+  const srcItem = isEdit ? editItem : copyItem;
+  const [copying, setCopying] = useState(!!(srcShop && srcItem));
   const [copyFrom, setCopyFrom] = useState<{ shop_name: string; item_id: number } | null>(null);
   // Brand/attributes/pre-order days wait for the category's attribute list, which resets them when it loads.
   const pendingCopy = useRef<{ brand_id: number; answers: Record<number, Answer>; dts: number } | null>(null);
@@ -254,30 +263,40 @@ function Publish() {
     api("/products?per_page=100&type=physical").then((r) => setProducts(r.products.data)).catch(() => { });
     api<Cat[]>("/marketplace/publish/categories").then(setCats).catch((e) => { const m = e instanceof ApiError ? e.message : "Gagal memuat kategori Shopee"; setShopeeOff(m); if (!collectId) setErr(m); });
     // When copying, every shop except the source one is picked.
-    api<ShopOpt[]>("/marketplace/publish/shops").then((s) => { setShops(s); setPicked(s.filter((x) => !x.error && x.id !== copyShop).map((x) => x.id)); }).catch(() => setShops([]));
-  }, [copyShop]);
+    api<ShopOpt[]>("/marketplace/publish/shops").then((s) => { setShops(s); setPicked(isEdit ? [editShop] : s.filter((x) => !x.error && x.id !== copyShop).map((x) => x.id)); }).catch(() => setShops([]));
+  }, [copyShop, isEdit, editShop]);
 
   useEffect(() => {
-    if (!copyShop || !copyItem) return;
-    api<CopySource>(`/marketplace/publish/${copyShop}/items/${copyItem}/source`).then((c) => {
+    if (!srcShop || !srcItem) return;
+    api<CopySource>(`/marketplace/publish/${srcShop}/items/${srcItem}/source`).then((c) => {
       setCopyFrom({ shop_name: c.source.shop_name, item_id: c.source.item_id });
       setName(c.name); setDesc(c.description); setPrice(c.price); setStock(c.stock); setSku(c.sku ?? "");
       setWeight(c.weight); setDims(c.dims); setCondition(c.condition); setDangerous(c.dangerous); setPreOrder(c.pre_order);
       setWholesale(c.wholesale);
       if (c.gtin) { setGtin(c.gtin); setNoGtin(false); }
-      setTiers(c.tiers); setModels(c.tiers.length ? c.models : []);
+      if (isEdit) {
+        // Same shop: Shopee's image ids stay valid, keep them (and the option photos) as they are.
+        setTiers(c.tiers.map(({ option_image_urls, ...t }, j) => (j === 0 && option_image_urls?.some(Boolean) ? { ...t, option_images: option_image_urls.map((u) => (u ? shopeeImg(u) : null)) } : t)));
+        setModels(c.tiers.length ? c.models : []);
+        if (c.item_status === "UNLIST") setArchived(true);
+      } else {
+        setTiers(c.tiers.map(({ option_image_urls: _u, ...t }) => t));
+        setModels(c.tiers.length ? c.models.map(({ model_id: _m, ...m }) => m) : []);
+      }
       pendingCopy.current = {
         brand_id: c.brand_id, dts: c.days_to_ship,
         answers: Object.fromEntries(c.attributes.map((a) => [a.id, { value_ids: a.value_ids, text: a.text ?? "", unit: a.unit ?? "", custom: !a.value_ids.length && !!a.text }])),
       };
       if (c.category) setCat(c.category);
-      if (c.images.length) {
+      if (isEdit && c.images.length) setImages(c.images.slice(0, 9).map((u, i) => shopeeImg(u, c.image_ids?.[i])));
+      else if (c.images.length) {
         setUploading(true);
         runJob<Img[]>("images", { urls: c.images.slice(0, 9) }).then(setImages)
           .catch((e) => setErr(e instanceof ApiError ? e.message : "Foto produk gagal disalin, tambahkan ulang.")).finally(() => setUploading(false));
       }
     }).catch((e) => setErr(e instanceof ApiError ? e.message : "Gagal mengambil produk sumber dari Shopee")).finally(() => setCopying(false));
-  }, [copyShop, copyItem]);
+  }, [srcShop, srcItem, isEdit]);
+  const [archived, setArchived] = useState(false); // "Ubah produk" of an archived item: the main button keeps it archived
 
   // Prefill from a Pesanin product.
   useEffect(() => {
@@ -389,7 +408,19 @@ function Publish() {
     const old = new Map(models.map((m) => [keyOf(tiers, m.index), m]));
     const usable = next.filter((t) => t.options.some((o) => o.trim()));
     const shaped = usable.map((t) => ({ ...t, options: t.options.filter((o) => o.trim()) }));
-    setModels(combos(shaped).map((index) => { const prev = old.get(keyOf(shaped, index)); return prev ? { ...prev, index } : { index, price: price || 0, stock: 0, cost_price: costPrice || undefined, sku: "" }; }));
+    // An option renamed in place (same tier, same position, old name gone) is still the same option: its rows keep
+    // their price / stock / SKU and, when editing a Shopee product, the variation they belong to.
+    const oldShaped = tiers.map((t) => ({ ...t, options: t.options.filter((o) => o.trim()) }));
+    const renamed = (k: number, i: number) => {
+      const was = oldShaped[k]?.options[i];
+      const now = shaped[k]?.options[i];
+      return was !== undefined && now !== undefined && was !== now && !shaped[k].options.includes(was) && !oldShaped[k].options.includes(now) ? i : -1;
+    };
+    const byIndex = new Map(models.map((m) => [m.index.join(","), m]));
+    setModels(combos(shaped).map((index) => {
+      const prev = old.get(keyOf(shaped, index)) ?? (shaped.length === oldShaped.length && index.every((i, k) => oldShaped[k].options[i] === shaped[k].options[i] || renamed(k, i) === i) ? byIndex.get(index.join(",")) : undefined);
+      return prev ? { ...prev, index } : { index, price: price || 0, stock: 0, cost_price: costPrice || undefined, sku: "" };
+    }));
     setTiers(next);
   };
   const toLive = (ts: Tier[]) => ts.map((t, ti) => {
@@ -543,7 +574,7 @@ function Publish() {
       price: hasVariants ? basePrice : price, stock: hasVariants ? totalStock : stock, cost_price: !hasVariants && costPrice > 0 ? costPrice : null, sku: sku || null, weight, image_ids: imgs.map((i) => i.id),
       ...(dims.length && dims.width && dims.height ? { length: +dims.length, width: +dims.width, height: +dims.height } : {}),
       attributes: Object.entries(answers).map(([id, a]) => ({ id: +id, value_ids: a.value_ids, text: a.text, unit: a.unit || null })),
-      ...(hasVariants ? { tiers: toLive(tierList), models: models.map((m) => ({ index: m.index, price: m.price, stock: m.stock, cost_price: m.cost_price && m.cost_price > 0 ? m.cost_price : null, sku: m.sku || null })) } : {}),
+      ...(hasVariants ? { tiers: toLive(tierList), models: models.map((m) => ({ index: m.index, price: m.price, stock: m.stock, cost_price: m.cost_price && m.cost_price > 0 ? m.cost_price : null, sku: m.sku || null, ...(isEdit && m.model_id ? { model_id: m.model_id } : {}) })) } : {}),
       ...(gtinValue ? { gtin: gtinValue } : {}),
       condition, dangerous, pre_order: preOrder, ...(preOrder ? { days_to_ship: dts } : {}),
       wholesale: samePrice ? wholesale : [], channels: onChannels, status, min_purchase: Math.max(1, minPurchase || 1), ...(maxPurchase > 0 ? { max_purchase: maxPurchase } : {}),
@@ -562,7 +593,9 @@ function Publish() {
               : await runJob<VideoUpload>("video", { url: vidSrc, shop_id: id })).video_upload_id;
           } catch (e) { throw new ApiError(422, `Upload video ke Shopee gagal: ${e instanceof ApiError ? e.message : "coba lagi"}`); }
         }
-        const r = await api<Live>(`/marketplace/publish-v2/${id}`, { method: "POST", json: { ...body, video_upload_id } });
+        const r = isEdit
+          ? await api<Live>(`/marketplace/publish/${id}/items/${editItem}`, { method: "PUT", json: { ...body, ...(video_upload_id ? { video_upload_id } : {}) } })
+          : await api<Live>(`/marketplace/publish-v2/${id}`, { method: "POST", json: { ...body, video_upload_id } });
         outcome[id] = { state: "ok", ...r };
       } catch (e) {
         outcome[id] = { state: "fail", message: e instanceof ApiError ? e.message : "Gagal" };
@@ -648,7 +681,7 @@ function Publish() {
     <div className="space-y-5">
       {editMode
         ? <PageHead title="Edit Produk Koleksi" tutorial={false} crumbs={[["Marketplace"], ["Kotak Koleksi", "/marketplace/collect"], ["Edit"]]} />
-        : <PageHead title={copyShop ? "Salin Produk ke Toko Lain" : "Tambah Produk Baru"} tutorial={false} crumbs={[["Marketplace"], ["Produk Shopee", "/marketplace/products"], [copyShop ? "Salin Produk" : "Tambah Produk"]]} />}
+        : <PageHead title={isEdit ? "Ubah Produk" : copyShop ? "Salin Produk ke Toko Lain" : "Tambah Produk Baru"} tutorial={false} crumbs={[["Marketplace"], ["Produk Shopee", "/marketplace/products"], [isEdit ? "Ubah Produk" : copyShop ? "Salin Produk" : "Tambah Produk"]]} />}
       {copying && <p className="flex items-center gap-2 rounded-xl bg-orange-50 p-3 text-sm text-orange-800"><Loader2 size={15} className="animate-spin" />Mengambil data produk dari Shopee…</p>}
       {collectFrom && editMode && (
         <p className="-mt-2 text-sm text-slate-500">Sumber: <a href={collectFrom.url} target="_blank" rel="noreferrer" className="font-semibold text-[#ee4d2d]">{collectFrom.site ?? "link produk"}</a></p>
@@ -658,7 +691,12 @@ function Publish() {
           Dari Kotak Koleksi (<a href={collectFrom.url} target="_blank" rel="noreferrer" className="font-semibold underline">{collectFrom.site ?? "sumber"}</a>). {editMode ? "Lengkapi semua kolom wajib (*), lalu Simpan ke Koleksi untuk diterbitkan nanti, atau langsung terbitkan." : "Pilih kategori, lengkapi spesifikasi, lalu simpan."}{queue.length > 0 && <> Setelah ini lanjut otomatis ke <b>{queue.length} produk</b> berikutnya.</>}
         </p>
       )}
-      {copyFrom && (
+      {copyFrom && isEdit && (
+        <p className="rounded-xl bg-orange-50 p-3 text-sm text-orange-800">
+          Mengubah produk di <b>{copyFrom.shop_name}</b> (item {copyFrom.item_id}). Perubahan langsung dikirim ke Shopee saat disimpan — tidak perlu buka Seller Centre.
+        </p>
+      )}
+      {copyFrom && !isEdit && (
         <p className="rounded-xl bg-orange-50 p-3 text-sm text-orange-800">
           Disalin dari <b>{copyFrom.shop_name}</b> (item {copyFrom.item_id}). Periksa lagi isinya, pilih toko tujuan di kanan, lalu simpan. Toko asal tidak dicentang agar tidak dobel.
         </p>
@@ -1088,17 +1126,17 @@ function Publish() {
             </Panel>
 
             <Panel className="p-4">
-              <div className="flex items-center justify-between"><p className="text-sm font-bold text-navy">Toko tujuan</p>
-                {shops && shops.filter((s) => !s.error).length > 1 && <button onClick={() => setPicked(picked.length === shops.filter((s) => !s.error).length ? [] : shops.filter((s) => !s.error).map((s) => s.id))} className="text-xs font-semibold text-[#ee4d2d]">{picked.length === shops.filter((s) => !s.error).length ? "Batal semua" : "Pilih semua"}</button>}
+              <div className="flex items-center justify-between"><p className="text-sm font-bold text-navy">{isEdit ? "Toko" : "Toko tujuan"}</p>
+                {!isEdit && shops && shops.filter((s) => !s.error).length > 1 && <button onClick={() => setPicked(picked.length === shops.filter((s) => !s.error).length ? [] : shops.filter((s) => !s.error).map((s) => s.id))} className="text-xs font-semibold text-[#ee4d2d]">{picked.length === shops.filter((s) => !s.error).length ? "Batal semua" : "Pilih semua"}</button>}
               </div>
               <div className="mt-2 max-h-72 space-y-1 overflow-y-auto">
                 {!shops ? <p className="flex items-center gap-2 py-4 text-sm text-slate-400"><Loader2 size={14} className="animate-spin" />Memuat toko…</p>
                   : !shops.length ? <p className="py-4 text-sm text-slate-500">Belum ada toko. <Link href="/marketplace/shops" className="font-semibold text-[#ee4d2d]">Hubungkan toko</Link></p>
-                    : shops.map((s) => {
+                    : shops.filter((s) => !isEdit || s.id === editShop).map((s) => {
                       const r = results[s.id];
                       return (
                         <label key={s.id} className={`flex items-start gap-2.5 rounded-lg px-2 py-2 text-sm ${s.error ? "opacity-60" : "cursor-pointer hover:bg-slate-50"}`}>
-                          <input type="checkbox" className="mt-1" disabled={!!s.error || running} checked={picked.includes(s.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((x) => x !== s.id))} />
+                          <input type="checkbox" className="mt-1" disabled={!!s.error || running || isEdit} checked={picked.includes(s.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((x) => x !== s.id))} />
                           <ShopeeMark size={18} />
                           <span className="min-w-0 flex-1">
                             <b className="block truncate text-navy">{s.name}</b>
@@ -1140,7 +1178,7 @@ function Publish() {
       )}
 
       {success && (
-        <Dialog title="Produk berhasil disimpan" icon={CheckCircle2} onClose={() => { setSuccess(null); setCountdown(null); }}>
+        <Dialog title={isEdit ? "Perubahan tersimpan di Shopee" : "Produk berhasil disimpan"} icon={CheckCircle2} onClose={() => { setSuccess(null); setCountdown(null); }}>
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-3">
               <CheckCircle2 size={28} className="shrink-0 text-emerald-500" />
@@ -1175,9 +1213,9 @@ function Publish() {
           {failed.length > 0 && !running && <button onClick={() => publish(schedule ? "UNLIST" : "NORMAL", failed)} className="flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-navy"><RotateCcw size={15} />Ulangi yang gagal</button>}
           <Link href={collectId ? "/marketplace/collect" : "/marketplace/products"} className="hidden h-10 items-center rounded-lg border border-slate-200 px-4 sm:flex text-sm font-medium text-slate-700 hover:bg-slate-50">Kembali</Link>
           {collectId > 0 && <button onClick={saveCollect} disabled={savingCollect || running || uploading || uploadingVideo} className="flex h-10 items-center gap-2 rounded-lg border border-[#ee4d2d] px-4 text-sm font-semibold text-[#ee4d2d] disabled:opacity-50">{savingCollect && <Loader2 size={15} className="animate-spin" />}Simpan ke Koleksi</button>}
-          <button onClick={() => publish("UNLIST")} disabled={running || uploading || uploadingVideo || allDone} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Simpan & Arsipkan</button>
-          <button onClick={() => publish("NORMAL")} disabled={running || uploading || uploadingVideo || allDone} className="flex h-10 items-center gap-2 rounded-lg bg-[#ee4d2d] px-5 text-sm font-semibold text-white hover:bg-[#d73f22] disabled:opacity-50">
-            {running && <Loader2 size={15} className="animate-spin" />}{running ? "Menyimpan…" : allDone ? "Tersimpan" : schedule ? "Simpan & Jadwalkan" : "Simpan & Tampilkan"}{picked.length > 1 && !running && !allDone ? ` (${picked.filter((id) => results[id]?.state !== "ok").length} toko)` : ""}
+          <button onClick={() => publish(isEdit && archived ? "NORMAL" : "UNLIST")} disabled={running || uploading || uploadingVideo || allDone} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">{isEdit && archived ? "Simpan & Tampilkan" : "Simpan & Arsipkan"}</button>
+          <button onClick={() => publish(isEdit && archived ? "UNLIST" : "NORMAL")} disabled={running || uploading || uploadingVideo || allDone} className="flex h-10 items-center gap-2 rounded-lg bg-[#ee4d2d] px-5 text-sm font-semibold text-white hover:bg-[#d73f22] disabled:opacity-50">
+            {running && <Loader2 size={15} className="animate-spin" />}{running ? "Menyimpan…" : allDone ? "Tersimpan" : isEdit ? "Simpan Perubahan" : schedule ? "Simpan & Jadwalkan" : "Simpan & Tampilkan"}{picked.length > 1 && !running && !allDone ? ` (${picked.filter((id) => results[id]?.state !== "ok").length} toko)` : ""}
           </button>
         </div>
       </div>
