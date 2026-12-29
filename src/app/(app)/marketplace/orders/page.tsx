@@ -38,6 +38,8 @@ const TABS: { key: string; label: string; count: boolean }[] = [
   { key: "", label: "Semua", count: false },
   { key: "unpaid", label: "Belum Bayar", count: true },
   { key: "perlu_kirim", label: "Perlu Dikirim", count: true },
+  // Instant couriers (SPX / GoSend / GrabExpress Instant): hours to ship, so they get a tab of their own.
+  { key: "instan", label: "Instan", count: true },
   // Orders fulfilled by Shopee (Advance Fulfilment): no manual arranging, just print the auto-issued resi.
   { key: "advance", label: "Advance Fulfilment", count: true },
   { key: "shipping", label: "Dikirim", count: true },
@@ -654,7 +656,7 @@ export default function ShopeeOrders() {
                 {couriers.map((c) => <option key={c} value={c}>{cleanCourier(c)}</option>)}
               </Select>
             </div>}
-            {!showingReturns && ["perlu_kirim", "shipping", "done"].includes(tab) && <div className="flex min-w-[220px]">
+            {!showingReturns && ["perlu_kirim", "instan", "shipping", "done"].includes(tab) && <div className="flex min-w-[220px]">
               <span className="flex h-10 shrink-0 items-center rounded-l-lg border border-r-0 border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">Label</span>
               <Select className="input h-10 flex-1 rounded-l-none" value={draft.printed || "all"} onChange={(e) => setDraft({ ...draft, printed: e.target.value === "all" ? "" : e.target.value })} aria-label="Status Label">
                 <option value="all">Semua Label</option>
@@ -689,15 +691,16 @@ export default function ShopeeOrders() {
               <ArrowDownUp size={14} className="text-slate-400" />{SORT_OPTIONS.find((o) => o.value === sortBy)?.[dir] ?? dir}
             </button>
           </div>
-          {(state === "to_ship" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(needsShipping) || shippableBk.length > 0) && (
+          {(state === "to_ship" || state === "instan" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(needsShipping) || shippableBk.length > 0) && (
             <button onClick={() => setShipTarget({ orders: rows.filter(needsShipping).map((o) => o.id), bookings: shippableBk.map((b) => b.id) })} className="flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"><Truck size={15} />Atur Pengiriman Massal</button>
           )}
           {(rows.some(awaitingAwb) || bookings.some((b) => b.booking_status === "PROCESSED" && !b.tracking_number)) && (
             <button onClick={refreshAllAwb} disabled={!!busy} title="Tanyakan ke Shopee semua nomor resi yang belum terbit, di semua halaman (pesanan dan Pengiriman Kilat)." className="flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{busy === "awbAll" ? <Loader2 size={15} className="animate-spin" /> : <RefreshCcw size={15} />}Cek semua resi</button>
           )}
-          {(state === "processed" || state === "advance" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(canPrint) || printableBk.length > 0) && (
+          {(state === "processed" || state === "advance" || state === "instan" || (state === "perlu_kirim" && kind === "kilat")) && (rows.some(canPrint) || printableBk.length > 0) && (
             <>
-              <button onClick={() => printInBackground("new")} disabled={!!busy} title="Semua resi Shopee yang siap cetak dan belum pernah dicetak, di semua halaman. Diproses server; PDF siap diunduh saat selesai." className="flex h-9 items-center gap-2 rounded-lg border border-brand-200 bg-white px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-60"><Printer size={15} />Cetak semua yang belum dicetak</button>
+              {/* "Cetak semua resi baru" covers every order, not just this tab's: not offered under Instan. */}
+              {state !== "instan" && <button onClick={() => printInBackground("new")} disabled={!!busy} title="Semua resi Shopee yang siap cetak dan belum pernah dicetak, di semua halaman. Diproses server; PDF siap diunduh saat selesai." className="flex h-9 items-center gap-2 rounded-lg border border-brand-200 bg-white px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-60"><Printer size={15} />Cetak semua yang belum dicetak</button>}
               <button onClick={() => printMixed(rows.filter(canPrint), printableBk)} disabled={!!busy} className="flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">{busy === "print" ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />}Cetak Resi Massal</button>
             </>
           )}
