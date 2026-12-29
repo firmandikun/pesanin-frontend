@@ -27,7 +27,7 @@ type Wholesale = { min: number; max: number; price: number };
 type CopySource = {
   source: { shop_id: number; shop_name: string; item_id: number }; name: string; description: string; category: Cat | null; brand_id: number; images: string[];
   image_ids?: string[]; item_status?: string | null; video?: { url: string; thumbnail_url: string | null; duration: number } | null;
-  attributes: { id: number; value_ids: number[]; text: string; unit: string }[]; price: number; stock: number; sku: string;
+  attributes: { id: number; value_ids: number[]; text: string; unit: string }[]; price: number; stock: number; sku: string; cost_price?: number | null;
   tiers: (Tier & { option_image_urls?: (string | null)[] })[]; models: Model[]; wholesale: Wholesale[]; weight: number; dims: { length: string; width: string; height: string };
   condition: "NEW" | "USED"; dangerous: boolean; pre_order: boolean; days_to_ship: number; gtin: string | null;
 };
@@ -277,7 +277,7 @@ function Publish() {
     if (!srcShop || !srcItem) return;
     api<CopySource>(`/marketplace/publish/${srcShop}/items/${srcItem}/source`).then((c) => {
       setCopyFrom({ shop_name: c.source.shop_name, item_id: c.source.item_id });
-      setName(c.name); setDesc(c.description); setPrice(c.price); setStock(c.stock); setSku(c.sku ?? "");
+      setName(c.name); setDesc(c.description); setPrice(c.price); setStock(c.stock); setSku(c.sku ?? ""); setCostPrice(c.cost_price ?? 0);
       setWeight(c.weight); setDims(c.dims); setCondition(c.condition); setDangerous(c.dangerous); setPreOrder(c.pre_order);
       setWholesale(c.wholesale);
       if (c.gtin) { setGtin(c.gtin); setNoGtin(false); }
