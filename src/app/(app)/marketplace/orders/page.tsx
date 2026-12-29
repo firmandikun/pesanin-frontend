@@ -171,7 +171,7 @@ export default function ShopeeOrders() {
   const qc = useQueryClient();
   const [tab, setTab] = useState("perlu_kirim");
   const [sub, setSub] = useState("perlu_kirim");
-  const [kind, setKind] = useState<"" | "order" | "kilat">("");
+  const [kind, setKind] = useState<"" | "order" | "kilat">("order"); // starts on Perlu Dikirim: Pesanan / Kilat never mixed
   const [shopId, setShopId] = useState("");
   const [by, setBy] = useState("sn");
   const [appliedBy, setAppliedBy] = useState("sn");
@@ -225,10 +225,10 @@ export default function ShopeeOrders() {
     if (selectedShop) setShopId(selectedShop);
     // ?search=<no. pesanan> (e.g. from Kesehatan Akun → pesanan terlambat): find it in every tab.
     const search = q.get("search");
-    if (search) { setDraft({ search, courier: "", printed: "" }); setFilters({ search, courier: "", printed: "" }); setTab(""); }
+    if (search) { setDraft({ search, courier: "", printed: "" }); setFilters({ search, courier: "", printed: "" }); setTab(""); setKind(""); }
     const statusParam = q.get("status") || q.get("state") || q.get("shopee_state");
     if (statusParam === "in_cancel" || statusParam === "IN_CANCEL") {
-      setTab("perlu_kirim");
+      setTab("perlu_kirim"); setKind("order");
       setSub("in_cancel");
     }
   }, []);
@@ -525,9 +525,9 @@ export default function ShopeeOrders() {
     load(true);
   }
   // Seller Centre's Dikirim tab has no "Semua" type: it opens on Pesanan.
-  const pickTab = (k: string) => { setTab(k); setSub("perlu_kirim"); setKind(k === "shipping" ? "order" : ""); setStock(""); setDoneScope("today"); setRetTab("returns"); setCancelSub(""); setPage(1); };
+  const pickTab = (k: string) => { setTab(k); setSub("perlu_kirim"); setKind(k === "shipping" || k === "perlu_kirim" ? "order" : ""); setStock(""); setDoneScope("today"); setRetTab("returns"); setCancelSub(""); setPage(1); };
   const apply = () => { setFilters(draft); setAppliedBy(by); setPage(1); };
-  const reset = () => { const empty = { search: "", courier: "", printed: "" }; setDraft(empty); setFilters(empty); setBy("sn"); setAppliedBy("sn"); setKind(tab === "shipping" ? "order" : ""); setStock(""); setCancelSub(""); setPage(1); };
+  const reset = () => { const empty = { search: "", courier: "", printed: "" }; setDraft(empty); setFilters(empty); setBy("sn"); setAppliedBy("sn"); setKind(tab === "shipping" || tab === "perlu_kirim" ? "order" : ""); setStock(""); setCancelSub(""); setPage(1); };
   const toggle = (id: number, on: boolean) => setSelected(on ? [...selected, id] : selected.filter((x) => x !== id));
   const pill = (on: boolean) => `h-8 rounded-full border px-4 text-[13px] transition ${on ? "border-brand-500 bg-white font-semibold text-brand-600" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`;
 
@@ -567,7 +567,7 @@ export default function ShopeeOrders() {
           {showKilat && (
             <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
               <span className="hidden w-28 text-slate-500 sm:inline">Tipe Pesanan</span>
-              {tab !== "shipping" && <button onClick={() => { setKind(""); setPage(1); }} className={pill(kind === "")}>Semua</button>}
+              {tab !== "shipping" && tab !== "perlu_kirim" && <button onClick={() => { setKind(""); setPage(1); }} className={pill(kind === "")}>Semua</button>}
               <button onClick={() => { setKind("order"); setPage(1); }} className={pill(kind === "order")}>Pesanan ({split.order})</button>
               <button onClick={() => { setKind("kilat"); if (tab === "perlu_kirim" && sub !== "perlu_kirim") setSub("perlu_kirim"); setPage(1); }} className={pill(kind === "kilat")}><span className="flex items-center gap-1.5"><KilatIcon size={15} />Pengiriman Kilat ({split.kilat})</span></button>
             </div>
@@ -842,7 +842,7 @@ export default function ShopeeOrders() {
                       {o.external_status === "IN_CANCEL" && (
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); setTab("perlu_kirim"); setSub("in_cancel"); setPage(1); }}
+                          onClick={(e) => { e.stopPropagation(); setTab("perlu_kirim"); setKind("order"); setSub("in_cancel"); setPage(1); }}
                           className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-600 ring-1 ring-rose-200 transition hover:bg-rose-100"
                           title="Klik untuk memfilter pesanan Pembatalan Diajukan"
                         >
