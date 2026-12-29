@@ -62,6 +62,11 @@ const clean = (n: string) => n.replace(/^Sandbox-|\(Don't modify\)/g, "").trim()
 const SECTIONS = [["info", "Informasi Produk"], ["spec", "Spesifikasi"], ["sales", "Informasi Penjualan"], ["ship", "Pengiriman"], ["other", "Lainnya"]] as const;
 
 /** Every combination of the tiers' options, as index arrays: [[0,0],[0,1],[1,0],…]. */
+/** Shopee lists variations in no particular order: show them grouped by option, like the tiers (Warna, then Ukuran). */
+const sortByOption = (a: { index: number[] }, b: { index: number[] }) => {
+  for (let k = 0; k < Math.max(a.index.length, b.index.length); k++) if ((a.index[k] ?? 0) !== (b.index[k] ?? 0)) return (a.index[k] ?? 0) - (b.index[k] ?? 0);
+  return 0;
+};
 const combos = (tiers: Tier[]): number[][] =>
   tiers.reduce<number[][]>((acc, t) => acc.flatMap((c) => t.options.map((_, i) => [...c, i])), [[]]).filter((c) => c.length === tiers.length);
 
@@ -279,14 +284,14 @@ function Publish() {
       if (isEdit) {
         // Same shop: Shopee's image ids stay valid, keep them (and the option photos) as they are.
         setTiers(c.tiers.map(({ option_image_urls, ...t }, j) => (j === 0 && option_image_urls?.some(Boolean) ? { ...t, option_images: option_image_urls.map((u) => (u ? shopeeImg(u) : null)) } : t)));
-        setModels(c.tiers.length ? c.models : []);
+        setModels(c.tiers.length ? [...c.models].sort(sortByOption) : []);
         if (c.item_status === "UNLIST") setArchived(true);
         if (c.video?.url) { setVideo({ video_upload_id: EXISTING + c.video.url, name: "Video di Shopee", size: 0 }); setVideoPreview(c.video.url); setHadVideo(true); }
       } else {
         setTiers(c.tiers.map(({ option_image_urls: _u, ...t }) => t));
         // Shopee video ids belong to one shop: the copy uploads the same video again to each target shop.
         if (c.video?.url) { setVideo({ video_upload_id: PENDING + c.video.url, name: "Video produk", size: 0 }); setVideoPreview(c.video.url); }
-        setModels(c.tiers.length ? c.models.map(({ model_id: _m, ...m }) => m) : []);
+        setModels(c.tiers.length ? c.models.map(({ model_id: _m, ...m }) => m).sort(sortByOption) : []);
       }
       pendingCopy.current = {
         brand_id: c.brand_id, dts: c.days_to_ship,
