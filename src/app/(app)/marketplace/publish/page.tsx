@@ -26,7 +26,7 @@ type Model = { index: number[]; price: number; stock: number; cost_price?: numbe
 type Wholesale = { min: number; max: number; price: number };
 type CopySource = {
   source: { shop_id: number; shop_name: string; item_id: number }; name: string; description: string; category: Cat | null; brand_id: number; images: string[];
-  image_ids?: string[]; item_status?: string | null;
+  image_ids?: string[]; item_status?: string | null; video?: { url: string; thumbnail_url: string | null; duration: number } | null;
   attributes: { id: number; value_ids: number[]; text: string; unit: string }[]; price: number; stock: number; sku: string;
   tiers: (Tier & { option_image_urls?: (string | null)[] })[]; models: Model[]; wholesale: Wholesale[]; weight: number; dims: { length: string; width: string; height: string };
   condition: "NEW" | "USED"; dangerous: boolean; pre_order: boolean; days_to_ship: number; gtin: string | null;
@@ -71,6 +71,8 @@ const isPending = (id?: string | null) => !!id && id.startsWith(PENDING);
 const pendingImg = (url: string): Img => ({ id: PENDING + url, url, name: url.split("/").pop() || "foto" });
 /** Video dari perangkat: disimpan di server (publish-videos/…), lalu diunggah ke Shopee per toko saat diterbitkan. */
 const STORED = "stored:";
+/** "Ubah produk": the video already on this Shopee item, kept as it is unless the seller removes or replaces it. */
+const EXISTING = "existing:";
 
 /** Pekerjaan lama (foto/video ke Shopee, Deskripsi AI) jalan di antrean server; halaman menunggu hasilnya. */
 type Job<T> = { id: string; status: "queued" | "running" | "done" | "failed"; progress?: [number, number]; result?: T; error?: string };
@@ -279,8 +281,11 @@ function Publish() {
         setTiers(c.tiers.map(({ option_image_urls, ...t }, j) => (j === 0 && option_image_urls?.some(Boolean) ? { ...t, option_images: option_image_urls.map((u) => (u ? shopeeImg(u) : null)) } : t)));
         setModels(c.tiers.length ? c.models : []);
         if (c.item_status === "UNLIST") setArchived(true);
+        if (c.video?.url) { setVideo({ video_upload_id: EXISTING + c.video.url, name: "Video di Shopee", size: 0 }); setVideoPreview(c.video.url); setHadVideo(true); }
       } else {
         setTiers(c.tiers.map(({ option_image_urls: _u, ...t }) => t));
+        // Shopee video ids belong to one shop: the copy uploads the same video again to each target shop.
+        if (c.video?.url) { setVideo({ video_upload_id: PENDING + c.video.url, name: "Video produk", size: 0 }); setVideoPreview(c.video.url); }
         setModels(c.tiers.length ? c.models.map(({ model_id: _m, ...m }) => m) : []);
       }
       pendingCopy.current = {
@@ -297,6 +302,7 @@ function Publish() {
     }).catch((e) => setErr(e instanceof ApiError ? e.message : "Gagal mengambil produk sumber dari Shopee")).finally(() => setCopying(false));
   }, [srcShop, srcItem, isEdit]);
   const [archived, setArchived] = useState(false); // "Ubah produk" of an archived item: the main button keeps it archived
+  const [hadVideo, setHadVideo] = useState(false); // the Shopee item had a video when the form opened
 
   // Prefill from a Pesanin product.
   useEffect(() => {
@@ -549,7 +555,8 @@ function Publish() {
     let imgs = images, tierList = tiers;
     // Video Shopee terikat ke toko: setiap toko mengunggah videonya sendiri (di bawah, per toko), jangan pakai ID toko lain.
     const vidSrc = video && isPending(video.video_upload_id) ? video.video_upload_id.slice(PENDING.length) : null;
-    if (video && !vidSrc) { setErr("Video ini dari unggahan lama dan sudah tidak berlaku di Shopee. Hapus lalu tambahkan ulang videonya."); go("info"); return; }
+    const keepVideo = !!video && video.video_upload_id.startsWith(EXISTING);
+    if (video && !vidSrc && !keepVideo) { setErr("Video ini dari unggahan lama dan sudah tidak berlaku di Shopee. Hapus lalu tambahkan ulang videonya."); go("info"); return; }
     try {
       const up = async (urls: string[]) => {
         const out: Img[] = [];
@@ -578,6 +585,7 @@ function Publish() {
       ...(gtinValue ? { gtin: gtinValue } : {}),
       condition, dangerous, pre_order: preOrder, ...(preOrder ? { days_to_ship: dts } : {}),
       wholesale: samePrice ? wholesale : [], channels: onChannels, status, min_purchase: Math.max(1, minPurchase || 1), ...(maxPurchase > 0 ? { max_purchase: maxPurchase } : {}),
+      ...(isEdit && hadVideo && !video ? { remove_video: true } : {}),
       ...(schedule && publishAt ? { publish_at: publishAt } : {}),
     };
     const outcome: Record<number, Result> = { ...results };
